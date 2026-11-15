@@ -91,14 +91,7 @@ function mapActivity(a: any): Activity {
   };
 }
 
-export async function GET(req: Request) {
-  // Read-only export for analysis: /api/garmin?export=<SYNC_SECRET>&days=N
-  const url = new URL(req.url);
-  const key = url.searchParams.get("export");
-  if (key && configured() && safeEq(key, process.env.SYNC_SECRET!)) {
-    const headers = new Headers({ "x-sync-secret": key, "content-type": "application/json" });
-    return POST(new Request(req.url, { method: "POST", headers, body: JSON.stringify({ days: Number(url.searchParams.get("days")) || 120 }) }));
-  }
+export async function GET() {
   return NextResponse.json({ configured: configured(), mode: "personal-api" });
 }
 
