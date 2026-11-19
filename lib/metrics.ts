@@ -261,6 +261,7 @@ export function yearRace(acts: Activity[], sport: Sport | "all", u: Settings["un
 }
 
 /* ---------- readiness (estimate) ---------- */
+export interface ReadinessPart { label: string; value: string; effect: number; good: string; bad: string }
 export function readiness(p: PmcPoint | undefined, daily: DailyWellness[]) {
   const recent = daily.slice(-1)[0];
   const base = daily.slice(-35, -7);
@@ -268,15 +269,46 @@ export function readiness(p: PmcPoint | undefined, daily: DailyWellness[]) {
   const hrvBase = avg(base.map((d) => d.hrv));
   const hrv7 = avg(daily.slice(-7).map((d) => d.hrv));
   const rhrBase = avg(base.map((d) => d.restingHr));
-  const parts: { label: string; value: string; effect: number }[] = [];
+  const parts: ReadinessPart[] = [];
   let score = 60;
-  if (p) { const e = Math.max(-25, Math.min(15, p.tsb * 0.9)); score += e; parts.push({ label: "Form (TSB)", value: p.tsb.toFixed(0), effect: e }); }
-  if (hrvBase && hrv7) { const pct = ((hrv7 - hrvBase) / hrvBase) * 100; const e = Math.max(-15, Math.min(12, pct)); score += e; parts.push({ label: "HRV vs baseline", value: `${pct >= 0 ? "+" : ""}${pct.toFixed(0)}%`, effect: e }); }
-  if (recent?.sleepScore) { const e = (recent.sleepScore - 75) * 0.5; score += e; parts.push({ label: "Last sleep score", value: String(recent.sleepScore), effect: e }); }
-  if (rhrBase && recent?.restingHr) { const diff = recent.restingHr - rhrBase; const e = Math.max(-10, Math.min(5, -diff * 2)); score += e; parts.push({ label: "Resting HR vs baseline", value: `${diff >= 0 ? "+" : ""}${diff.toFixed(0)} bpm`, effect: e }); }
+  if (p) { const e = Math.max(-25, Math.min(15, p.tsb * 0.9)); score += e; parts.push({ label: "Form (TSB)", value: p.tsb.toFixed(0), effect: e, good: "you're fresh", bad: "you're carrying training fatigue" }); }
+  if (hrvBase && hrv7) { const pct = ((hrv7 - hrvBase) / hrvBase) * 100; const e = Math.max(-15, Math.min(12, pct)); score += e; parts.push({ label: "HRV vs baseline", value: `${pct >= 0 ? "+" : ""}${pct.toFixed(0)}%`, effect: e, good: "HRV is above your baseline", bad: "HRV is below your baseline" }); }
+  if (recent?.sleepScore) { const e = (recent.sleepScore - 75) * 0.5; score += e; parts.push({ label: "Last sleep score", value: String(recent.sleepScore), effect: e, good: "you slept well", bad: "last night's sleep was poor" }); }
+  if (rhrBase && recent?.restingHr) { const diff = recent.restingHr - rhrBase; const e = Math.max(-10, Math.min(5, -diff * 2)); score += e; parts.push({ label: "Resting HR vs baseline", value: `${diff >= 0 ? "+" : ""}${diff.toFixed(0)} bpm`, effect: e, good: "resting HR is low", bad: "resting HR is elevated" }); }
   score = Math.round(Math.max(1, Math.min(100, score)));
   const level = score >= 75 ? "Prime" : score >= 55 ? "Ready" : score >= 35 ? "Moderate" : "Low";
   return { score, level, parts };
+}
+
+/** One plain sentence: the level, the biggest thing helping and the biggest thing holding you back. */
+export function verdictText(level: string, parts: ReadinessPart[]) {
+  const pos = [...parts].filter((x) => x.effect >= 1).sort((a, b) => b.effect - a.effect)[0];
+  const neg = [...parts].filter((x) => x.effect <= -1).sort((a, b) => a.effect - b.effect)[0];
+  if (!pos && !neg) return `${level}: everything is close to your normal.`;
+  const clause = pos && neg ? `${pos.good}, but ${neg.bad}` : (pos ? pos.good : neg!.bad);
+  return `${level}: ${clause}.`;
+}
+
+export type Tone = "push" | "steady" | "easy" | "rest";
+export interface Suggestion { tone: Tone; title: string; detail: string }
+/** Suggested session from readiness (or form alone when there is no wellness data). */
+export function suggestSession(score: number | undefined, tsb: number | undefined): Suggestion {
+  const s = score ?? 60 + Math.max(-25, Math.min(15, (tsb ?? 0) * 0.9));
+  const deepFatigue = (tsb ?? 0) < -30;
+  if (s >= 75 && !deepFatigue) return { tone: "push", title: "Quality session", detail: "Intervals or tempo · 45–60 min" };
+  if (s >= 55 && !deepFatigue) return { tone: "steady", title: "Steady aerobic", detail: "Z2–Z3 · 45–75 min" };
+  if (s >= 35) return { tone: "easy", title: "Easy and short", detail: "Z1–Z2 · 30–45 min" };
+  return { tone: "rest", title: "Rest or recovery", detail: "Walk or mobility · 20–30 min" };
+}
+
+/** "just now", "12 min ago", "3 h ago", "2 d ago" */
+export function ago(iso: string, now = Date.now()) {
+  const m = Math.round((now - new Date(iso).getTime()) / 60_000);
+  if (!isFinite(m)) return "unknown";
+  if (m < 1) return "just now";
+  if (m < 60) return `${m} min ago`;
+  if (m < 60 * 24) return `${Math.round(m / 60)} h ago`;
+  return `${Math.round(m / 1440)} d ago`;
 }
 
 export function formLabel(tsb: number) {
