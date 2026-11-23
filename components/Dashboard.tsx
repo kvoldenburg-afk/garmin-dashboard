@@ -1,7 +1,8 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { Activity, DailyWellness, DataSet, Settings, Sport } from "@/lib/types";
-import { SPORT_COLOR, SPORT_LABEL, SPORTS } from "@/lib/types";
+import type { Activity, DailyWellness, DataSet, HrSample, Muscle, Settings, Sport } from "@/lib/types";
+import { MUSCLE_LABEL, MUSCLES, SPORT_COLOR, SPORT_LABEL, SPORTS } from "@/lib/types";
+import { applyHr, localToMs, makeWorkout, msToLocal, pendingHrDates, workoutTitle } from "@/lib/workout";
 import { makeDemo } from "@/lib/demo";
 import { parseGarminCsv } from "@/lib/csv";
 import {
@@ -38,14 +39,15 @@ const LS_SETTINGS = "pulse.settings.v1";
 const LS_SECRET = "pulse.syncSecret";
 const DEFAULT_SETTINGS: Settings = { units: "km", yearlyGoalKm: 2000, goalSport: "all" };
 
-type SyncResult = { activities: Activity[]; daily: DailyWellness[]; warnings?: string[] };
+type SyncResult = { activities: Activity[]; daily: DailyWellness[]; hr?: Record<string, HrSample[]>; warnings?: string[] };
 type SyncState = { state: "idle" | "running" | "ok" | "error"; error?: string };
 type Pane = "sources" | "prefs" | "backup";
 
 function mergeSync(data: DataSet, j: { activities: Activity[]; daily: DailyWellness[] }): DataSet {
   const key = (a: Activity) => `${a.start.slice(0, 16)}|${a.sport}`;
   const fresh = new Set(j.activities.map(key));
-  const base = data.source === "demo" ? [] : data.activities.filter((a) => !fresh.has(key(a)));
+  // Manually logged workouts are never replaced by synced activities.
+  const base = data.source === "demo" ? [] : data.activities.filter((a) => a.manual || !fresh.has(key(a)));
   const activities = [...base, ...j.activities].sort((x, y) => x.start.localeCompare(y.start));
   const dmap = new Map((data.source === "demo" ? [] : data.daily).map((d) => [d.date, d]));
   j.daily.forEach((d) => dmap.set(d.date, { ...dmap.get(d.date), ...d }));
@@ -59,8 +61,8 @@ function mergeSync(data: DataSet, j: { activities: Activity[]; daily: DailyWelln
   return { source: "garmin", updatedAt: new Date().toISOString(), activities, daily };
 }
 
-async function runSync(secret: string, days: number): Promise<SyncResult> {
-  const r = await fetch("/api/garmin", { method: "POST", headers: { "content-type": "application/json", "x-sync-secret": secret }, body: JSON.stringify({ days }) });
+async function runSync(secret: string, days: number, hrDates: string[] = []): Promise<SyncResult> {
+  const r = await fetch("/api/garmin", { method: "POST", headers: { "content-type": "application/json", "x-sync-secret": secret }, body: JSON.stringify({ days, hrDates }) });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.error || `Sync failed (${r.status})`);
   return j as SyncResult;
@@ -107,8 +109,13 @@ export default function Dashboard() {
   const [sync, setSync] = useState<SyncState>({ state: "idle" });
   const [apiReady, setApiReady] = useState(false);
   const [bannerPw, setBannerPw] = useState("");
+  const [workout, setWorkout] = useState<Activity | "new" | null>(null);
   const [, setTick] = useState(0);
   const autoTried = useRef(false);
+  const dataRef = useRef<DataSet | null>(null);
+  const settingsRef = useRef<Settings>(DEFAULT_SETTINGS);
+  dataRef.current = data;
+  settingsRef.current = settings;
 
   useEffect(() => { fetch("/api/garmin").then((r) => r.json()).then((j) => setApiReady(!!j.configured)).catch(() => {}); }, []);
   useEffect(() => { const t = setInterval(() => setTick((x) => x + 1), 60_000); return () => clearInterval(t); }, []);
@@ -128,9 +135,13 @@ export default function Dashboard() {
   const doSync = useCallback(async (secret: string, days: number) => {
     setSync({ state: "running" });
     try {
-      const j = await runSync(secret, days);
+      const j = await runSync(secret, days, pendingHrDates(dataRef.current?.activities ?? []));
       try { localStorage.setItem(LS_SECRET, secret); } catch { /* private mode */ }
-      setData((d) => (d ? mergeSync(d, j) : d));
+      setData((d) => {
+        if (!d) return d;
+        const m = mergeSync(d, j);
+        return { ...m, activities: applyHr(m.activities, j.hr ?? {}, settingsRef.current) };
+      });
       setSync({ state: "ok" });
       return j;
     } catch (err) {
@@ -172,6 +183,7 @@ export default function Dashboard() {
           ))}
         </nav>
         <div className="top-actions">
+          <button className="btn" onClick={() => setWorkout("new")} disabled={data.source === "demo"} title={data.source === "demo" ? "Load your own data first" : "Log a gym workout"} aria-label="Log gym workout"><SportIcon sport="strength" size={16} /><span className="hide-md">Log workout</span></button>
           <SyncChip data={data} sync={sync} onRetry={retry} onOpen={() => setPane("sources")} />
           <button className="btn primary" onClick={() => setPane("sources")} aria-label="Data and settings"><IconUpload size={16} /><span className="hide-md">Data & settings</span></button>
         </div>
@@ -228,7 +240,21 @@ export default function Dashboard() {
       </nav>
 
       {pane && <DataModal pane={pane} setPane={setPane} data={data} setData={setData} settings={settings} setSettings={setSettings} sync={sync} doSync={doSync} onClose={() => setPane(null)} />}
-      {selected && <ActivityModal a={selected} settings={settings} hr={hrProfile(data.activities, data.daily, settings)} onClose={() => setSelected(null)} />}
+      {selected && (
+        <ActivityModal a={selected} settings={settings} hr={hrProfile(data.activities, data.daily, settings)} onClose={() => setSelected(null)}
+          onEdit={() => { setWorkout(selected); setSelected(null); }}
+          onDelete={() => { setData({ ...data, activities: data.activities.filter((x) => x.id !== selected.id) }); setSelected(null); }} />
+      )}
+      {workout && (
+        <WorkoutModal initial={workout === "new" ? undefined : workout} settings={settings} canSync={!!getSecret()}
+          onClose={() => setWorkout(null)}
+          onSave={(w) => {
+            const others = data.activities.filter((x) => x.id !== w.id);
+            setData({ ...data, activities: [...others, w].sort((x, y) => x.start.localeCompare(y.start)) });
+            setWorkout(null);
+          }}
+          onSettings={() => { setWorkout(null); setPane("prefs"); }} />
+      )}
     </div>
   );
 }
@@ -525,7 +551,7 @@ function ActRow({ a, u, onClick, compact }: { a: Activity; u: Settings["units"];
       <div className="act-icon" style={{ background: `${SPORT_COLOR[a.sport]}26`, color: SPORT_COLOR[a.sport] }}><SportIcon sport={a.sport} size={20} /></div>
       <div style={{ minWidth: 0 }}>
         <div className="act-title">{a.title}</div>
-        <div className="act-sub">{fmtDate(a.start, { weekday: "short", day: "numeric", month: "short" })} · {a.start.slice(11, 16)}</div>
+        <div className="act-sub">{fmtDate(a.start, { weekday: "short", day: "numeric", month: "short" })} · {a.start.slice(11, 16)}{a.hrStatus === "pending" ? " · waiting for HR" : ""}</div>
       </div>
       <div className="act-stats">
         {a.distanceKm > 0 && <div>{fmtDist(a.distanceKm, u)}<small>distance</small></div>}
@@ -703,7 +729,7 @@ function Records({ data, settings, onSelect }: Ctx) {
 }
 
 /* ----------------------------- Activity detail ----------------------------- */
-function ActivityModal({ a, settings, hr, onClose }: { a: Activity; settings: Settings; hr: ReturnType<typeof hrProfile>; onClose: () => void }) {
+function ActivityModal({ a, settings, hr, onClose, onEdit, onDelete }: { a: Activity; settings: Settings; hr: ReturnType<typeof hrProfile>; onClose: () => void; onEdit: () => void; onDelete: () => void }) {
   const u = settings.units;
   const stats: [string, string][] = [
     ["Distance", a.distanceKm ? fmtDist(a.distanceKm, u, 2) : "–"],
@@ -716,6 +742,8 @@ function ActivityModal({ a, settings, hr, onClose }: { a: Activity; settings: Se
     ["Calories", a.calories ? `${fmtInt(a.calories)} kcal` : "–"],
     ["Aerobic TE", a.aerobicTE ? a.aerobicTE.toFixed(1) : "–"],
   ];
+  // Gym workouts: drop the distance/pace/ascent/TE tiles that never apply.
+  if (a.manual) for (const k of ["Distance", "Avg pace", "Ascent", "Aerobic TE"]) { const i = stats.findIndex(([l]) => l === k); if (i >= 0) stats.splice(i, 1); }
   if (a.cadence) stats.push(["Cadence", `${a.cadence} spm`]);
   if (a.avgPower) stats.push(["Avg power", `${a.avgPower} W`]);
   if (a.steps) stats.push(["Steps", fmtInt(a.steps)]);
@@ -730,6 +758,14 @@ function ActivityModal({ a, settings, hr, onClose }: { a: Activity; settings: Se
         </div>
         <button className="btn icon-btn ghost" onClick={onClose} aria-label="Close"><IconX /></button>
       </div>
+      {a.manual && (
+        <div className="section first" style={{ marginBottom: 14 }}>
+          <div className="chips" aria-label="Muscle groups">{(a.muscles ?? []).map((m) => <span key={m} className="chip static">{MUSCLE_LABEL[m]}</span>)}</div>
+          {a.hrStatus === "pending" && <div className="msg" role="status"><IconSync size={16} /><span>Waiting for heart-rate data. HR, calories and load fill in automatically at the next Garmin sync after your watch has uploaded this session. Until then, load is a rough estimate from duration.</span></div>}
+          {a.hrStatus === "missing" && <div className="msg err" role="status"><IconAlert size={16} /><span>Garmin had no heart-rate data for this time window, so HR and calories couldn&apos;t be calculated. Load is estimated from duration only.</span></div>}
+          {a.hrStatus === "done" && <div className="note" style={{ marginTop: 8 }}>Calculated from {a.hrSamples} all-day heart-rate samples (about every 2 min, so max HR may read a little low). Calories are a heart-rate estimate (Keytel){a.calories ? "" : " — add age, weight and sex in Preferences, then edit and save this workout to recalculate"}.</div>}
+        </div>
+      )}
       <div className="stat-grid">{stats.map(([k, v]) => <div className="kpi" key={k}><div className="label">{k}</div><div className="value">{v}</div></div>)}</div>
       {a.avgHr ? (
         <div className="section">
@@ -740,6 +776,12 @@ function ActivityModal({ a, settings, hr, onClose }: { a: Activity; settings: Se
           <div className="note" style={{ marginTop: 6 }}>Average HR at {Math.round(hrPct * 100)}% of max → <b>{ZONES[zi]?.name}</b></div>
         </div>
       ) : null}
+      {a.manual && (
+        <div className="section" style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          <button className="btn" onClick={onEdit}>Edit workout</button>
+          <button className="btn danger" onClick={() => { if (confirm("Delete this workout?")) onDelete(); }}>Delete</button>
+        </div>
+      )}
     </Modal>
   );
 }
@@ -786,7 +828,8 @@ function DataModal({ pane, setPane, data, setData, settings, setSettings, sync, 
       }
       const res = parseGarminCsv(text, csvUnit);
       if (!res.activities.length) throw new Error("No activities found in that file.");
-      let activities = res.activities;
+      // Manually logged gym workouts survive a CSV replace.
+      let activities = [...res.activities, ...data.activities.filter((a) => a.manual)].sort((x, y) => x.start.localeCompare(y.start));
       let daily: DailyWellness[] = [];
       if (mode === "merge" && data.source !== "demo") {
         const key = (a: Activity) => `${a.start.slice(0, 16)}|${a.sport}`;
@@ -911,6 +954,12 @@ function DataModal({ pane, setPane, data, setData, settings, setSettings, sync, 
               <label className="field">Max HR (blank = auto)<input type="number" min={120} max={230} value={settings.maxHr ?? ""} onChange={(e) => setSettings({ ...settings, maxHr: e.target.value ? +e.target.value : undefined })} /></label>
               <label className="field">Resting HR (blank = auto)<input type="number" min={30} max={100} value={settings.restHr ?? ""} onChange={(e) => setSettings({ ...settings, restHr: e.target.value ? +e.target.value : undefined })} /></label>
             </div>
+            <h4 style={{ marginTop: 18 }}>Body profile <span className="muted" style={{ fontWeight: 400 }}>· for gym-workout calories</span></h4>
+            <div className="fields">
+              <label className="field">Age<input type="number" min={10} max={100} value={settings.age ?? ""} onChange={(e) => setSettings({ ...settings, age: e.target.value ? +e.target.value : undefined })} /></label>
+              <label className="field">Weight (kg)<input type="number" min={30} max={250} step="0.1" value={settings.weightKg ?? ""} onChange={(e) => setSettings({ ...settings, weightKg: e.target.value ? +e.target.value : undefined })} /></label>
+              <label className="field">Sex<select value={settings.sex ?? ""} onChange={(e) => setSettings({ ...settings, sex: (e.target.value || undefined) as Settings["sex"] })}><option value="">Not set</option><option value="male">Male</option><option value="female">Female</option></select></label>
+            </div>
             <div className="note" style={{ marginTop: 10 }}>Changes save automatically.</div>
           </div>
         )}
@@ -942,6 +991,70 @@ function DataModal({ pane, setPane, data, setData, settings, setSettings, sync, 
 
         {msg && <div className={`msg ${msg.ok ? "ok" : "err"}`} role={msg.ok ? "status" : "alert"}>{msg.ok ? <IconCheck size={16} /> : <IconAlert size={16} />}<span>{msg.text}</span></div>}
       </div>
+    </Modal>
+  );
+}
+
+/* ----------------------------- Log gym workout ----------------------------- */
+function WorkoutModal({ initial, settings, canSync, onClose, onSave, onSettings }: {
+  initial?: Activity; settings: Settings; canSync: boolean;
+  onClose: () => void; onSave: (w: Activity) => void; onSettings: () => void;
+}) {
+  // Default window: the last 60 minutes, rounded to 5 minutes.
+  const [defStart, defEnd] = useMemo(() => {
+    if (initial) return [initial.start, msToLocal(localToMs(initial.start) + initial.durationS * 1000)];
+    const end = Math.floor(Date.now() / 300_000) * 300_000;
+    return [msToLocal(end - 3600_000), msToLocal(end)];
+  }, [initial]);
+  const [muscles, setMuscles] = useState<Muscle[]>(initial?.muscles ?? []);
+  const [date, setDate] = useState(defStart.slice(0, 10));
+  const [from, setFrom] = useState(defStart.slice(11, 16));
+  const [to, setTo] = useState(defEnd.slice(11, 16));
+
+  const startLocal = `${date}T${from}:00`;
+  // An end time earlier than the start means the session ran past midnight.
+  const endMs = (() => { const e = localToMs(`${date}T${to}:00`); return e <= localToMs(startLocal) ? e + 864e5 : e; })();
+  const mins = Math.round((endMs - localToMs(startLocal)) / 60_000);
+  const valid = muscles.length > 0 && !!date && !!from && !!to && mins >= 5 && mins <= 6 * 60;
+  const toggle = (m: Muscle) => setMuscles((cur) => (cur.includes(m) ? cur.filter((x) => x !== m) : [...cur, m]));
+  const profileMissing = !settings.age || !settings.weightKg || !settings.sex;
+
+  return (
+    <Modal labelledBy="wo-title" onClose={onClose}>
+      <div className="modal-head">
+        <div><h3 id="wo-title">{initial ? "Edit gym workout" : "Log gym workout"}</h3><div className="muted" style={{ fontSize: 13 }}>{muscles.length ? workoutTitle(muscles) : "Pick what you trained"}</div></div>
+        <button className="btn icon-btn ghost" onClick={onClose} aria-label="Close"><IconX /></button>
+      </div>
+      <form onSubmit={(e) => { e.preventDefault(); if (valid) onSave(makeWorkout(muscles, startLocal, msToLocal(endMs), initial?.id)); }}>
+        <div className="section first">
+          <h4>Muscle groups</h4>
+          <div className="chips" role="group" aria-label="Muscle groups">
+            {MUSCLES.map((m) => (
+              <button type="button" key={m} className="chip" aria-pressed={muscles.includes(m)} onClick={() => toggle(m)}>
+                {muscles.includes(m) && <IconCheck size={14} />}{MUSCLE_LABEL[m]}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="section">
+          <h4>When</h4>
+          <div className="fields three">
+            <label className="field">Date<input type="date" value={date} onChange={(e) => setDate(e.target.value)} required /></label>
+            <label className="field">Start<input type="time" value={from} onChange={(e) => setFrom(e.target.value)} required /></label>
+            <label className="field">End<input type="time" value={to} onChange={(e) => setTo(e.target.value)} required /></label>
+          </div>
+          <div className="note" style={{ marginTop: 8 }}>
+            {mins > 0 ? <>Duration <b className="secondary">{fmtDur(mins * 60, true)}</b>. </> : null}
+            {mins > 6 * 60 ? "That's longer than 6 hours — check the times. " : mins < 5 ? "Workout must be at least 5 minutes. " : ""}
+            Heart rate, calories and training load are filled in from your Garmin all-day heart rate at the next sync{canSync ? "" : " (set up Garmin sync under Data & settings)"}.
+          </div>
+          {profileMissing && <div className="note" style={{ marginTop: 6 }}>Calories need your age, weight and sex. <button type="button" className="link" onClick={onSettings}>Add them in Preferences</button></div>}
+        </div>
+        <div className="section" style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
+          <button type="button" className="btn" onClick={onClose}>Cancel</button>
+          <button className="btn primary" disabled={!valid}><IconCheck size={16} />{initial ? "Save changes" : "Save workout"}</button>
+        </div>
+      </form>
     </Modal>
   );
 }

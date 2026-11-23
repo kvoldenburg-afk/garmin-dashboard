@@ -220,6 +220,14 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; font-varian
 .msg.ok { border-left: 3px solid var(--good); }
 .msg.err { border-left: 3px solid var(--critical); }
 .stat-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+/* gym workout: muscle-group chips */
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { font: inherit; font-size: 14px; font-weight: 500; display: inline-flex; gap: 6px; align-items: center; padding: 9px 16px; min-height: 40px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text-secondary); cursor: pointer; transition: background .12s, border-color .12s; }
+.chip:hover { background: var(--surface-3); color: var(--text-primary); }
+.chip[aria-pressed="true"] { background: rgba(0,131,0,.18); border-color: #008300; color: var(--text-primary); }
+.chip.static { cursor: default; min-height: 0; padding: 4px 12px; font-size: 13px; }
+.chip.static:hover { background: var(--surface-2); color: var(--text-secondary); }
+.fields.three { grid-template-columns: 1.4fr 1fr 1fr; }
 .stat-grid .kpi .value { font-size: 20px; }
 
 .empty { text-align: center; padding: 36px 16px; color: var(--text-secondary); }
@@ -260,6 +268,7 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; font-varian
   .form-strip .kpi { padding: 10px; } .form-strip .kpi .value { font-size: 20px; }
   .act-stats { gap: 10px; } .act-stats .hide-xs { display: none; }
   .fields, .stat-grid { grid-template-columns: 1fr 1fr; }
+  .fields.three { grid-template-columns: 1fr 1fr; } .fields.three > :first-child { grid-column: 1 / -1; }
   .show-sm { display: inline-flex; }
   .show-sm-grid { display: grid; }
   .brand > div:last-child { display: none; }

@@ -23,8 +23,29 @@ export const SPORT_COLOR: Record<Sport, string> = {
   other: "#9085e9",
 };
 
+export type Muscle = "chest" | "back" | "triceps" | "biceps" | "shoulders" | "legs";
+export const MUSCLES: Muscle[] = ["chest", "back", "triceps", "biceps", "shoulders", "legs"];
+export const MUSCLE_LABEL: Record<Muscle, string> = {
+  chest: "Chest",
+  back: "Back",
+  triceps: "Triceps",
+  biceps: "Biceps",
+  shoulders: "Shoulders",
+  legs: "Legs",
+};
+
+/** One heart-rate sample from Garmin's all-day HR: [epoch ms (UTC), bpm]. */
+export type HrSample = [number, number];
+
 export interface Activity {
   id: string;
+  /** Logged by hand in the dashboard (gym workouts), not synced from Garmin. */
+  manual?: boolean;
+  muscles?: Muscle[];
+  /** Manual workouts only: "pending" until Garmin's all-day HR covers the session. */
+  hrStatus?: "pending" | "done" | "missing";
+  /** Number of HR samples used for the calculation. */
+  hrSamples?: number;
   sport: Sport;
   rawType: string;
   title: string;
@@ -59,6 +80,10 @@ export interface Settings {
   units: "km" | "mi";
   maxHr?: number;
   restHr?: number;
+  /** Body profile for heart-rate calorie estimates (Keytel). */
+  age?: number;
+  weightKg?: number;
+  sex?: "male" | "female";
   yearlyGoalKm: number;
   goalSport: Sport | "all";
 }

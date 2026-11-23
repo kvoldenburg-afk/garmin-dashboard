@@ -24,6 +24,12 @@ Filters: date range (30D/90D/6M/1Y/All) × sport. Units: km or mi.
    The sync pulls all your activities plus up to a year of sleep, HRV, resting HR, Body Battery, stress and steps. After the first sync it refreshes automatically when you open the app. Keys expire after 30 days to 1 year (Garmin emails you before that), so replace `GARMIN_API_KEY` when yours does.
 3. **Demo data.** About two years of generated activities load until you import your own.
 
+## Gym workouts (manual logging)
+
+Tap **Log workout**, pick the muscle groups you trained (chest, back, triceps, biceps, shoulders, legs; any combination) and set the start and end time. The workout is saved as a Strength activity marked *waiting for HR*.
+
+At the next Garmin sync, the dashboard pulls that day's all-day heart rate (about one sample every 2 minutes) and cuts out your workout window. From it, it computes average and max HR, calories (Keytel heart-rate formula; needs age, weight and sex in **Preferences**) and training load (the same TRIMP as other activities). If Garmin hasn't uploaded the whole session yet, the workout keeps waiting. After 3 days with no data it is marked as having no HR. Workouts can be edited or deleted from their detail sheet. Sync and CSV import never overwrite them.
+
 Backups: Data & settings → Download backup (JSON). Restore it by importing the .json file.
 
 ## How metrics are computed

@@ -7,7 +7,7 @@
 import { NextResponse } from "next/server";
 import { timingSafeEqual } from "node:crypto";
 import { toSport } from "@/lib/csv";
-import type { Activity, DailyWellness } from "@/lib/types";
+import type { Activity, DailyWellness, HrSample } from "@/lib/types";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -104,6 +104,10 @@ export async function POST(req: Request) {
   const days = Math.min(365, Math.max(7, Number(body.days) || 90));
   const limit = Math.min(3000, Math.max(20, Number(body.limit) || 1000));
   const warnings: string[] = [];
+  // Days (YYYY-MM-DD) with manually logged gym workouts still waiting for heart-rate data.
+  const hrDates: string[] = (Array.isArray(body.hrDates) ? body.hrDates : [])
+    .filter((d: unknown): d is string => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d))
+    .slice(0, 31);
 
   try { await bearer(); } catch (e) {
     return NextResponse.json({ error: `Garmin rejected the API key: ${(e as Error).message}. It may have expired — create a new one at connect.garmin.com/app/settings/personalApiToken.` }, { status: 502 });
@@ -187,8 +191,20 @@ export async function POST(req: Request) {
     });
   }
 
+  // ---- all-day heart rate for pending gym workouts ----
+  const hr: Record<string, HrSample[]> = {};
+  for (const date of hrDates) {
+    await safe(`heart rate ${date}`, async () => {
+      const j = await gget("/wellness-service/wellness/dailyHeartRate", { date });
+      const vals: any[] = Array.isArray(j?.heartRateValues) ? j.heartRateValues : [];
+      hr[date] = vals
+        .filter((v) => Array.isArray(v) && typeof v[0] === "number" && typeof v[1] === "number" && v[1] > 0)
+        .map((v) => [v[0], v[1]] as HrSample);
+    });
+  }
+
   const dailyOut = [...daily.values()]
     .filter((d) => Object.keys(d).length > 1)
     .sort((a, b) => a.date.localeCompare(b.date));
-  return NextResponse.json({ activities, daily: dailyOut, warnings });
+  return NextResponse.json({ activities, daily: dailyOut, hr, warnings });
 }
