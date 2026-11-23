@@ -270,7 +270,7 @@ const NAV: { id: Tab; label: string; short: string; icon: React.ReactNode }[] = 
 /* ----------------------------- Sync status ----------------------------- */
 function SyncChip({ data, sync, onRetry, onOpen }: { data: DataSet; sync: SyncState; onRetry: () => void; onOpen: () => void }) {
   if (sync.state === "running") {
-    return <span className="source-pill" role="status"><IconSync size={13} className="spin" />Syncing…</span>;
+    return <span className="source-pill" role="status"><IconSync size={13} className="spin" /><span className="pill-text">Syncing…</span></span>;
   }
   if (sync.state === "error") {
     return (
@@ -280,16 +280,16 @@ function SyncChip({ data, sync, onRetry, onOpen }: { data: DataSet; sync: SyncSt
     );
   }
   if (data.source === "demo") {
-    return <button className="source-pill" onClick={onOpen} aria-label="Showing demo data. Open data sources"><i className="dot" style={{ background: "#c98500" }} />Demo data</button>;
+    return <button className="source-pill" onClick={onOpen} aria-label="Showing demo data. Open data sources"><i className="dot" style={{ background: "#c98500" }} /><span className="pill-text">Demo data</span></button>;
   }
   const when = ago(data.updatedAt);
   const stale = Date.now() - new Date(data.updatedAt).getTime() > 24 * 3600_000;
   if (data.source === "csv") {
-    return <button className="source-pill" onClick={onOpen} title={`Imported ${new Date(data.updatedAt).toLocaleString("en-GB")}`}><i className="dot" style={{ background: "var(--text-muted)" }} />CSV · {when}</button>;
+    return <button className="source-pill" onClick={onOpen} title={`Imported ${new Date(data.updatedAt).toLocaleString("en-GB")}`}><i className="dot" style={{ background: "var(--text-muted)" }} /><span className="pill-text">CSV · {when}</span></button>;
   }
   return (
     <button className={`source-pill ${stale ? "is-stale" : ""}`} onClick={onRetry} title={`Last Garmin sync ${new Date(data.updatedAt).toLocaleString("en-GB")}. Click to sync now.`} aria-label={`Synced ${when}. Sync now`}>
-      <i className="dot" style={{ background: stale ? "#fab219" : "#0ca30c" }} />Synced {when}
+      <i className="dot" style={{ background: stale ? "#fab219" : "#0ca30c" }} /><span className="pill-text">Synced {when}</span>
     </button>
   );
 }
