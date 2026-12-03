@@ -259,6 +259,34 @@ export async function POST(req: Request) {
       }
     }
   }
+  // ---- TEMPORARY capability probe: logs which activity endpoints the personal API allows (status/shape only, no values) ----
+  const probeAct = [...activities].reverse().find((a) => a.sport === "run") ?? activities[activities.length - 1];
+  if (probeAct) {
+    const id = probeAct.id.slice(3);
+    const paths = [
+      `/activity-service/activity/${id}`,
+      `/activity-service/activity/${id}/splits`,
+      `/activity-service/activity/${id}/typedsplits`,
+      `/activity-service/activity/${id}/split_summaries`,
+      `/activity-service/activity/${id}/hrTimeInZones`,
+      `/activity-service/activity/${id}/details?maxChartSize=100`,
+      `/download-service/files/activity/${id}`,
+      `/download-service/export/tcx/activity/${id}`,
+    ];
+    const tok = await bearer().catch(() => "");
+    const out = await Promise.all(paths.map(async (p) => {
+      try {
+        const r = await fetch(BASE + p, { headers: { Authorization: `Bearer ${tok}`, Accept: "*/*" }, cache: "no-store" });
+        const ct = r.headers.get("content-type") ?? "";
+        const buf = Buffer.from(await r.arrayBuffer());
+        let shape = "";
+        if (ct.includes("json")) { try { const j = JSON.parse(buf.toString()); shape = Array.isArray(j) ? `array[${j.length}]` : Object.keys(j).slice(0, 12).join(","); } catch { shape = "bad json"; } }
+        return `${r.status} ${ct.split(";")[0]} ${buf.length}B ${shape} ← ${p.replace(id, "{id}")}`;
+      } catch (e) { return `ERR ${(e as Error).message} ← ${p.replace(id, "{id}")}`; }
+    }));
+    console.log(`[probe] ${new Date().toISOString()}\n${out.join("\n")}`);
+  }
+
   const detailsLeft = activities.filter((a) => !haveDetails.has(a.id) && !details[a.id] && a.durationS > 0).length;
 
   const dailyOut = [...daily.values()]
