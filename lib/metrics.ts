@@ -146,9 +146,7 @@ export function bySport(acts: Activity[]) {
   return SPORTS.map((s) => m.get(s)).filter(Boolean) as NonNullable<ReturnType<typeof m.get>>[];
 }
 
-/* ---------- HR zones ----------
- * Activities synced with Garmin's time-in-zone data use it directly (your Garmin zones, per-second HR).
- * Others fall back to placing the whole activity in the zone of its average HR (% of max). */
+/* ---------- HR zones (approximated from avg HR, % of max) ---------- */
 export const ZONES = [
   { name: "Z1 Warm-up", lo: 0, hi: 0.6 },
   { name: "Z2 Easy", lo: 0.6, hi: 0.7 },
@@ -156,14 +154,9 @@ export const ZONES = [
   { name: "Z4 Threshold", lo: 0.8, hi: 0.9 },
   { name: "Z5 Maximum", lo: 0.9, hi: 9 },
 ];
-/** Garmin zone number (1–5) → index into ZONES. */
-export const zoneIndex = (zone: number) => Math.min(ZONES.length - 1, Math.max(0, zone - 1));
-export const hasZones = (a: Activity) => !!a.hrZones?.some((z) => z.secs > 0);
-
 export function zoneTime(acts: Activity[], hr: HrProfile) {
   const out = ZONES.map((z) => ({ zone: z.name, seconds: 0, pct: 0 }));
   acts.forEach((a) => {
-    if (hasZones(a)) { a.hrZones!.forEach((z) => (out[zoneIndex(z.zone)].seconds += z.secs)); return; }
     if (!a.avgHr) return;
     const r = a.avgHr / hr.max;
     const i = ZONES.findIndex((z) => r >= z.lo && r < z.hi);

@@ -7,7 +7,7 @@
 import { NextResponse } from "next/server";
 import { timingSafeEqual } from "node:crypto";
 import { toSport } from "@/lib/csv";
-import type { Activity, ActivityDetails, DailyWellness, HrSample, Lap, ZoneTime } from "@/lib/types";
+import type { Activity, DailyWellness, HrSample } from "@/lib/types";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -91,42 +91,6 @@ function mapActivity(a: any): Activity {
   };
 }
 
-function mapLap(l: any): Lap {
-  return {
-    distanceKm: (l.distance ?? 0) / 1000,
-    durationS: Math.round(l.duration ?? l.elapsedDuration ?? 0),
-    movingS: l.movingDuration ? Math.round(l.movingDuration) : undefined,
-    avgHr: l.averageHR ? Math.round(l.averageHR) : undefined,
-    maxHr: l.maxHR ? Math.round(l.maxHR) : undefined,
-    cadence: n(l.averageRunCadence, l.averageRunningCadenceInStepsPerMinute) ? Math.round(n(l.averageRunCadence, l.averageRunningCadenceInStepsPerMinute)!) : undefined,
-    ascentM: l.elevationGain ? Math.round(l.elevationGain) : undefined,
-    avgPower: l.averagePower ? Math.round(l.averagePower) : undefined,
-  };
-}
-
-function mapZones(z: any): ZoneTime[] {
-  return (Array.isArray(z) ? z : [])
-    .filter((x) => typeof x?.zoneNumber === "number" && typeof x?.secsInZone === "number")
-    .map((x) => ({ zone: x.zoneNumber, secs: Math.round(x.secsInZone), lowBpm: typeof x.zoneLowBoundary === "number" ? x.zoneLowBoundary : undefined }));
-}
-
-/** Laps + HR-zone time for one Garmin activity. Throws only if both requests fail. */
-async function activityDetails(gcId: string): Promise<ActivityDetails> {
-  const [sp, hz] = await Promise.allSettled([
-    gget(`/activity-service/activity/${gcId}/splits`),
-    gget(`/activity-service/activity/${gcId}/hrTimeInZones`),
-  ]);
-  if (sp.status === "rejected" && hz.status === "rejected") throw sp.reason;
-  const lapDTOs: any[] = sp.status === "fulfilled" && Array.isArray(sp.value?.lapDTOs) ? sp.value.lapDTOs : [];
-  return {
-    laps: lapDTOs.map(mapLap).filter((l) => l.durationS > 0),
-    hrZones: hz.status === "fulfilled" ? mapZones(hz.value) : [],
-  };
-}
-
-/** At most this many activities get laps/zones per sync, newest first; the rest follow on later syncs. */
-const DETAIL_LIMIT = 40;
-
 export async function GET() {
   return NextResponse.json({ configured: configured(), mode: "personal-api" });
 }
@@ -141,8 +105,6 @@ export async function POST(req: Request) {
   const limit = Math.min(3000, Math.max(20, Number(body.limit) || 1000));
   const warnings: string[] = [];
   // Days (YYYY-MM-DD) with manually logged gym workouts still waiting for heart-rate data.
-  // Activities (ids like "gc-123") that already have laps/zones on this device.
-  const haveDetails = new Set<string>((Array.isArray(body.haveDetails) ? body.haveDetails : []).filter((x: unknown) => typeof x === "string"));
   const hrDates: string[] = (Array.isArray(body.hrDates) ? body.hrDates : [])
     .filter((d: unknown): d is string => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d))
     .slice(0, 31);
@@ -241,28 +203,8 @@ export async function POST(req: Request) {
     });
   }
 
-  // ---- laps + HR zones for activities that don't have them yet ----
-  const details: Record<string, ActivityDetails> = {};
-  const todo = activities.filter((a) => !haveDetails.has(a.id) && a.durationS > 0).reverse().slice(0, DETAIL_LIMIT);
-  if (todo.length) {
-    // Probe one first, so an unsupported endpoint costs one request instead of forty.
-    let ok = true;
-    try { details[todo[0].id] = await activityDetails(todo[0].id.slice(3)); }
-    catch (e) { ok = false; warnings.push(`laps & zones: ${(e as Error).message}`); }
-    if (ok) {
-      const rest = todo.slice(1);
-      for (let i = 0; i < rest.length; i += 6) {
-        await Promise.all(rest.slice(i, i + 6).map(async (a) => {
-          try { details[a.id] = await activityDetails(a.id.slice(3)); }
-          catch (e) { warnings.push(`laps & zones ${a.id}: ${(e as Error).message}`); }
-        }));
-      }
-    }
-  }
-  const detailsLeft = activities.filter((a) => !haveDetails.has(a.id) && !details[a.id] && a.durationS > 0).length;
-
   const dailyOut = [...daily.values()]
     .filter((d) => Object.keys(d).length > 1)
     .sort((a, b) => a.date.localeCompare(b.date));
-  return NextResponse.json({ activities, daily: dailyOut, hr, details, detailsLeft, warnings });
+  return NextResponse.json({ activities, daily: dailyOut, hr, warnings });
 }

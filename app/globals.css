@@ -180,8 +180,6 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; font-varian
 .tbl th { text-align: left; font-weight: 500; color: var(--text-muted); padding: 8px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; user-select: none; position: sticky; top: 0; background: var(--surface-1); }
 .tbl td { padding: 9px 10px; border-bottom: 1px solid var(--grid); white-space: nowrap; }
 .tbl tr:hover td { background: var(--surface-2); cursor: pointer; }
-.lap-tbl tr:hover td { cursor: default; }
-@media (max-width: 560px) { .lap-tbl .lap-bar { display: none; } }
 .tbl .r { text-align: right; }
 .th-btn { border: 0; background: none; padding: 0; color: inherit; font: inherit; cursor: pointer; white-space: nowrap; }
 .th-btn:hover { color: var(--text-primary); }

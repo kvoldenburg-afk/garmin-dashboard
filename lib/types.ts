@@ -63,35 +63,7 @@ export interface Activity {
   avgPower?: number;
   tss?: number;
   steps?: number;
-  /** Garmin laps (auto-laps or manual lap presses), fetched once per activity. */
-  laps?: Lap[];
-  /** Time in each of the athlete's Garmin heart-rate zones, from the watch's per-second HR. */
-  hrZones?: ZoneTime[];
-  /** When laps/zones were fetched (set even if Garmin had none, so they aren't fetched again). */
-  detailsAt?: string;
 }
-
-export interface Lap {
-  distanceKm: number;
-  durationS: number;
-  movingS?: number;
-  avgHr?: number;
-  maxHr?: number;
-  cadence?: number;
-  ascentM?: number;
-  avgPower?: number;
-}
-
-export interface ZoneTime {
-  /** Garmin zone number, 1–5. */
-  zone: number;
-  secs: number;
-  /** Lower bound of the zone in bpm, from the athlete's Garmin zone settings. */
-  lowBpm?: number;
-}
-
-/** Laps and HR zones for one activity, as returned by the sync. */
-export interface ActivityDetails { laps: Lap[]; hrZones: ZoneTime[] }
 
 export interface DailyWellness {
   date: string; // YYYY-MM-DD
