@@ -69,6 +69,8 @@ export interface Activity {
   hrZones?: ZoneTime[];
   /** When laps/zones were fetched (set even if Garmin had none, so they aren't fetched again). */
   detailsAt?: string;
+  /** Why the last attempt to fetch laps/zones failed; retried on the next sync. */
+  detailError?: string;
 }
 
 export interface Lap {

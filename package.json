@@ -7,6 +7,8 @@
     "start": "next start"
   },
   "dependencies": {
+    "fflate": "^0.8.3",
+    "fit-file-parser": "^6.2.10",
     "next": "^15.5.29",
     "papaparse": "^5.7.1",
     "react": "^19.3.1",

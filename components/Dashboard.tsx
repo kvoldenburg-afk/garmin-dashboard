@@ -39,7 +39,7 @@ const LS_SETTINGS = "pulse.settings.v1";
 const LS_SECRET = "pulse.syncSecret";
 const DEFAULT_SETTINGS: Settings = { units: "km", yearlyGoalKm: 2000, goalSport: "all" };
 
-type SyncResult = { activities: Activity[]; daily: DailyWellness[]; hr?: Record<string, HrSample[]>; details?: Record<string, ActivityDetails>; detailsLeft?: number; warnings?: string[] };
+type SyncResult = { activities: Activity[]; daily: DailyWellness[]; hr?: Record<string, HrSample[]>; details?: Record<string, ActivityDetails>; detailErrors?: Record<string, string>; detailsLeft?: number; warnings?: string[] };
 type SyncState = { state: "idle" | "running" | "ok" | "error"; error?: string };
 type Pane = "sources" | "prefs" | "backup";
 
@@ -64,9 +64,9 @@ function mergeSync(data: DataSet, j: { activities: Activity[]; daily: DailyWelln
   return { source: "garmin", updatedAt: new Date().toISOString(), activities, daily };
 }
 
-function applyDetails(acts: Activity[], details: Record<string, ActivityDetails>): Activity[] {
+function applyDetails(acts: Activity[], details: Record<string, ActivityDetails>, errors: Record<string, string> = {}): Activity[] {
   const at = new Date().toISOString();
-  return acts.map((a) => (details[a.id] ? { ...a, ...details[a.id], detailsAt: at } : a));
+  return acts.map((a) => (details[a.id] ? { ...a, ...details[a.id], detailsAt: at, detailError: undefined } : errors[a.id] ? { ...a, detailError: errors[a.id] } : a));
 }
 
 async function runSync(secret: string, days: number, hrDates: string[] = [], haveDetails: string[] = []): Promise<SyncResult> {
@@ -149,16 +149,16 @@ export default function Dashboard() {
       const apply = (r: SyncResult) => setData((d) => {
         if (!d) return d;
         const m = mergeSync(d, r);
-        return { ...m, activities: applyDetails(applyHr(m.activities, r.hr ?? {}, settingsRef.current), r.details ?? {}) };
+        return { ...m, activities: applyDetails(applyHr(m.activities, r.hr ?? {}, settingsRef.current), r.details ?? {}, r.detailErrors ?? {}) };
       });
       apply(j);
-      Object.keys(j.details ?? {}).forEach((id) => have.add(id));
+      [...Object.keys(j.details ?? {}), ...Object.keys(j.detailErrors ?? {})].forEach((id) => have.add(id));
       // Laps & zones come in batches: keep syncing (short window) until older activities are filled in.
       let last = j;
-      for (let round = 0; round < 10 && (last.detailsLeft ?? 0) > 0 && Object.keys(last.details ?? {}).length > 0; round++) {
+      for (let round = 0; round < 20 && (last.detailsLeft ?? 0) > 0 && Object.keys(last.details ?? {}).length > 0; round++) {
         last = await runSync(secret, 7, [], [...have]);
         apply(last);
-        Object.keys(last.details ?? {}).forEach((id) => have.add(id));
+        [...Object.keys(last.details ?? {}), ...Object.keys(last.detailErrors ?? {})].forEach((id) => have.add(id));
       }
       setSync({ state: "ok" });
       return j;
@@ -877,7 +877,7 @@ function ActivityModal({ a, settings, hr, onClose, onEdit, onDelete }: { a: Acti
           <div style={{ display: "flex", gap: 4 }} aria-hidden="true">
             {ZONES.map((z, i) => <div key={z.name} style={{ flex: 1, height: 8, borderRadius: 4, background: i === zi ? ZONE_COLORS[i] : "var(--surface-3)" }} title={z.name} />)}
           </div>
-          <div className="note" style={{ marginTop: 6 }}>Average HR at {Math.round(hrPct * 100)}% of max → <b>{ZONES[zi]?.name}</b>{a.id.startsWith("gc-") && !a.detailsAt ? ". Exact zone times and laps arrive with the next Garmin sync." : ""}</div>
+          <div className="note" style={{ marginTop: 6 }}>Average HR at {Math.round(hrPct * 100)}% of max → <b>{ZONES[zi]?.name}</b>{a.id.startsWith("gc-") && !a.detailsAt ? (a.detailError ? `. Couldn't load laps and zones from Garmin (${a.detailError}); retrying at the next sync.` : ". Exact zone times and laps arrive with the next Garmin sync.") : ""}</div>
         </div>
       ) : null}
       {(a.laps?.length ?? 0) > 1 && <LapTable a={a} u={u} />}
