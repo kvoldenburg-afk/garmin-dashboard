@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { Activity, DailyWellness, DataSet, HrSample, Muscle, Settings, Sport } from "@/lib/types";
+import type { Activity, ActivityDetails, DailyWellness, DataSet, HrSample, Lap, Muscle, Settings, Sport } from "@/lib/types";
 import { MUSCLE_LABEL, MUSCLES, SPORT_COLOR, SPORT_LABEL, SPORTS } from "@/lib/types";
 import { applyHr, localToMs, makeWorkout, msToLocal, pendingHrDates, workoutTitle } from "@/lib/workout";
 import { makeDemo } from "@/lib/demo";
@@ -8,7 +8,7 @@ import { parseGarminCsv } from "@/lib/csv";
 import {
   activityLoad, addDays, ago, avg, bySport, dayOf, fmtDate, fmtDist, fmtDur, fmtHours, fmtInt, fmtPace, fmtSpeed,
   formLabel, hrProfile, pacePerKm, parseDay, pmc, punchcard, readiness, records, startOfWeek, streaks, suggestSession, today,
-  verdictText, weekly, yearRace, ymd, zoneTime, ZONES, dist,
+  verdictText, weekly, yearRace, ymd, zoneTime, ZONES, dist, hasZones, zoneIndex,
 } from "@/lib/metrics";
 import type { ReadinessPart, Tone } from "@/lib/metrics";
 import { C, HBars, Heatmap, Legend, PaceTrend, PmcChart, Punchcard, Ring, WeeklyBars, WellnessBars, WellnessLine, YearRace } from "./charts";
@@ -39,7 +39,7 @@ const LS_SETTINGS = "pulse.settings.v1";
 const LS_SECRET = "pulse.syncSecret";
 const DEFAULT_SETTINGS: Settings = { units: "km", yearlyGoalKm: 2000, goalSport: "all" };
 
-type SyncResult = { activities: Activity[]; daily: DailyWellness[]; hr?: Record<string, HrSample[]>; warnings?: string[] };
+type SyncResult = { activities: Activity[]; daily: DailyWellness[]; hr?: Record<string, HrSample[]>; details?: Record<string, ActivityDetails>; detailsLeft?: number; warnings?: string[] };
 type SyncState = { state: "idle" | "running" | "ok" | "error"; error?: string };
 type Pane = "sources" | "prefs" | "backup";
 
@@ -48,7 +48,10 @@ function mergeSync(data: DataSet, j: { activities: Activity[]; daily: DailyWelln
   const fresh = new Set(j.activities.map(key));
   // Manually logged workouts are never replaced by synced activities.
   const base = data.source === "demo" ? [] : data.activities.filter((a) => a.manual || !fresh.has(key(a)));
-  const activities = [...base, ...j.activities].sort((x, y) => x.start.localeCompare(y.start));
+  // Keep laps/zones already fetched for an activity when Garmin sends it again.
+  const old = new Map((data.source === "demo" ? [] : data.activities).filter((a) => a.detailsAt).map((a) => [a.id, a]));
+  const synced = j.activities.map((a) => { const o = old.get(a.id); return o ? { ...a, laps: o.laps, hrZones: o.hrZones, detailsAt: o.detailsAt } : a; });
+  const activities = [...base, ...synced].sort((x, y) => x.start.localeCompare(y.start));
   const dmap = new Map((data.source === "demo" ? [] : data.daily).map((d) => [d.date, d]));
   j.daily.forEach((d) => dmap.set(d.date, { ...dmap.get(d.date), ...d }));
   // zero readings are "no data" (days before the watch was worn), not real values
@@ -61,8 +64,13 @@ function mergeSync(data: DataSet, j: { activities: Activity[]; daily: DailyWelln
   return { source: "garmin", updatedAt: new Date().toISOString(), activities, daily };
 }
 
-async function runSync(secret: string, days: number, hrDates: string[] = []): Promise<SyncResult> {
-  const r = await fetch("/api/garmin", { method: "POST", headers: { "content-type": "application/json", "x-sync-secret": secret }, body: JSON.stringify({ days, hrDates }) });
+function applyDetails(acts: Activity[], details: Record<string, ActivityDetails>): Activity[] {
+  const at = new Date().toISOString();
+  return acts.map((a) => (details[a.id] ? { ...a, ...details[a.id], detailsAt: at } : a));
+}
+
+async function runSync(secret: string, days: number, hrDates: string[] = [], haveDetails: string[] = []): Promise<SyncResult> {
+  const r = await fetch("/api/garmin", { method: "POST", headers: { "content-type": "application/json", "x-sync-secret": secret }, body: JSON.stringify({ days, hrDates, haveDetails }) });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.error || `Sync failed (${r.status})`);
   return j as SyncResult;
@@ -135,13 +143,23 @@ export default function Dashboard() {
   const doSync = useCallback(async (secret: string, days: number) => {
     setSync({ state: "running" });
     try {
-      const j = await runSync(secret, days, pendingHrDates(dataRef.current?.activities ?? []));
+      const have = new Set((dataRef.current?.activities ?? []).filter((a) => a.detailsAt).map((a) => a.id));
+      const j = await runSync(secret, days, pendingHrDates(dataRef.current?.activities ?? []), [...have]);
       try { localStorage.setItem(LS_SECRET, secret); } catch { /* private mode */ }
-      setData((d) => {
+      const apply = (r: SyncResult) => setData((d) => {
         if (!d) return d;
-        const m = mergeSync(d, j);
-        return { ...m, activities: applyHr(m.activities, j.hr ?? {}, settingsRef.current) };
+        const m = mergeSync(d, r);
+        return { ...m, activities: applyDetails(applyHr(m.activities, r.hr ?? {}, settingsRef.current), r.details ?? {}) };
       });
+      apply(j);
+      Object.keys(j.details ?? {}).forEach((id) => have.add(id));
+      // Laps & zones come in batches: keep syncing (short window) until older activities are filled in.
+      let last = j;
+      for (let round = 0; round < 10 && (last.detailsLeft ?? 0) > 0 && Object.keys(last.details ?? {}).length > 0; round++) {
+        last = await runSync(secret, 7, [], [...have]);
+        apply(last);
+        Object.keys(last.details ?? {}).forEach((id) => have.add(id));
+      }
       setSync({ state: "ok" });
       return j;
     } catch (err) {
@@ -516,7 +534,7 @@ function Training({ settings, hr, inRange, rangeAll, pmcRange, data, range, spor
         <CardHead id="zone-h" title="Intensity distribution"><Scope sport={sport} range={range} /></CardHead>
         <HBars rows={zones.map((z, i) => ({ label: z.zone, value: z.seconds, color: ZONE_COLORS[i], sub: `${z.pct}%` }))} fmt={(v) => fmtHours(v)} />
         <div className="note" style={{ marginTop: 12 }}>
-          Time by average-HR zone (approx.), as % of max HR ({ZONES.slice(1).map((z) => `${Math.round(z.lo * 100)}`).join(" / ")}%).
+          {zoneNote(inRange)}
           {zones[0].pct + zones[1].pct >= 70 ? " Mostly easy — polarised-style base." : " Consider more easy volume (aim ~80% in Z1–Z2)."}
         </div>
       </section>
@@ -729,6 +747,81 @@ function Records({ data, settings, onSelect }: Ctx) {
 }
 
 /* ----------------------------- Activity detail ----------------------------- */
+/** Explains where the intensity numbers come from: Garmin zone time, the avg-HR approximation, or a mix. */
+function zoneNote(acts: Activity[]) {
+  const withHr = acts.filter((a) => hasZones(a) || a.avgHr);
+  const exact = withHr.filter(hasZones).length;
+  const approx = `placed by average HR as % of max (${ZONES.slice(1).map((z) => `${Math.round(z.lo * 100)}`).join(" / ")}%)`;
+  if (withHr.length && exact === withHr.length) return "Time in your Garmin heart-rate zones, from your watch.";
+  if (exact) return `Garmin zone time for ${exact} of ${withHr.length} activities; the rest are ${approx}.`;
+  return `Time by average-HR zone (approx.), ${approx}.`;
+}
+
+/** Splits laps at half the total distance (by lap midpoint) → pace and HR for each half. */
+function halves(laps: Lap[]) {
+  const total = laps.reduce((s, l) => s + l.distanceKm, 0);
+  const h = [{ km: 0, s: 0, hrS: 0, hrW: 0 }, { km: 0, s: 0, hrS: 0, hrW: 0 }];
+  let run = 0;
+  laps.forEach((l) => {
+    const t = l.movingS || l.durationS;
+    const side = h[run + l.distanceKm / 2 <= total / 2 ? 0 : 1];
+    run += l.distanceKm;
+    side.km += l.distanceKm; side.s += t;
+    if (l.avgHr) { side.hrS += l.avgHr * t; side.hrW += t; }
+  });
+  if (!h[0].km || !h[1].km) return null;
+  return h.map((x) => ({ km: x.km, pace: x.s / x.km, hr: x.hrW ? Math.round(x.hrS / x.hrW) : undefined }));
+}
+
+function LapTable({ a, u }: { a: Activity; u: Settings["units"] }) {
+  const laps = a.laps ?? [];
+  const ride = a.sport === "ride";
+  const paces = laps.map((l) => (l.distanceKm > 0.05 ? (l.movingS || l.durationS) / l.distanceKm : NaN));
+  const valid = paces.filter((p) => isFinite(p));
+  const fast = Math.min(...valid), slow = Math.max(...valid);
+  const showCad = laps.some((l) => l.cadence) && !ride;
+  const hv = a.distanceKm >= 8 && laps.length >= 4 && !ride ? halves(laps) : null;
+  const diff = hv ? Math.round(hv[1].pace - hv[0].pace) : 0;
+  return (
+    <div className="section">
+      <h4>Laps</h4>
+      {hv && (
+        <div className="stat-grid" style={{ marginBottom: 12 }}>
+          <div className="kpi"><div className="label">First half</div><div className="value">{fmtPace(hv[0].pace, u)}</div><div className="delta muted">{hv[0].hr ? `${hv[0].hr} bpm` : ""}</div></div>
+          <div className="kpi"><div className="label">Second half</div><div className="value">{fmtPace(hv[1].pace, u)}</div><div className="delta muted">{hv[1].hr ? `${hv[1].hr} bpm` : ""}</div></div>
+          <div className="kpi"><div className="label">Split</div><div className="value">{Math.abs(diff) <= 2 ? "Even" : diff > 0 ? "Positive" : "Negative"}</div>
+            <div className="delta muted">{Math.abs(diff) <= 2 ? "within 2 s/km" : `${diff > 0 ? "+" : "−"}${Math.abs(u === "mi" ? Math.round(diff * KM_PER_MI_UI) : diff)} s/${u} in the 2nd half`}</div></div>
+        </div>
+      )}
+      <div className="scroll-x" style={{ maxHeight: 340, overflowY: "auto" }}>
+        <table className="tbl lap-tbl">
+          <thead><tr><th>Lap</th><th className="r">Dist</th><th className="r">Time</th><th className="r">{ride ? "Speed" : "Pace"}</th><th aria-hidden="true" className="lap-bar" style={{ width: "28%" }}></th><th className="r">Avg HR</th><th className="r">Max HR</th>{showCad && <th className="r">Cadence</th>}</tr></thead>
+          <tbody>
+            {laps.map((l, i) => {
+              const p = paces[i];
+              // Faster laps get longer bars; the slowest lap still shows a sliver.
+              const w = isFinite(p) ? (slow === fast ? 100 : 15 + 85 * ((slow - p) / (slow - fast))) : 0;
+              return (
+                <tr key={i}>
+                  <td>{i + 1}</td>
+                  <td className="r">{fmtDist(l.distanceKm, u, 2)}</td>
+                  <td className="r">{fmtDur(l.durationS)}</td>
+                  <td className="r">{l.distanceKm > 0.05 ? (ride ? fmtSpeed(l.distanceKm, l.movingS || l.durationS, u) : fmtPace(p, u, false)) : "–"}</td>
+                  <td aria-hidden="true" className="lap-bar"><div style={{ height: 8, borderRadius: 4, background: SPORT_COLOR[a.sport], opacity: 0.75, width: `${w}%` }} /></td>
+                  <td className="r">{l.avgHr ?? "–"}</td>
+                  <td className="r">{l.maxHr ?? "–"}</td>
+                  {showCad && <td className="r">{l.cadence ?? "–"}</td>}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+const KM_PER_MI_UI = 1.609344;
+
 function ActivityModal({ a, settings, hr, onClose, onEdit, onDelete }: { a: Activity; settings: Settings; hr: ReturnType<typeof hrProfile>; onClose: () => void; onEdit: () => void; onDelete: () => void }) {
   const u = settings.units;
   const stats: [string, string][] = [
@@ -767,15 +860,27 @@ function ActivityModal({ a, settings, hr, onClose, onEdit, onDelete }: { a: Acti
         </div>
       )}
       <div className="stat-grid">{stats.map(([k, v]) => <div className="kpi" key={k}><div className="label">{k}</div><div className="value">{v}</div></div>)}</div>
-      {a.avgHr ? (
+      {hasZones(a) ? (
+        <div className="section">
+          <h4>Heart-rate zones</h4>
+          {(() => {
+            const rows = ZONES.map((z, i) => ({ label: z.name, secs: 0, low: undefined as number | undefined, i }));
+            a.hrZones!.forEach((z) => { const r = rows[zoneIndex(z.zone)]; r.secs += z.secs; if (z.lowBpm) r.low = z.lowBpm; });
+            const tot = rows.reduce((s, r) => s + r.secs, 0) || 1;
+            return <HBars rows={rows.map((r) => ({ label: r.low ? `${r.label} · ${r.low}+ bpm` : r.label, value: r.secs, color: ZONE_COLORS[r.i], sub: `${Math.round((r.secs / tot) * 100)}%` }))} fmt={(v) => fmtDur(v)} />;
+          })()}
+          <div className="note" style={{ marginTop: 8 }}>Time in each of your Garmin heart-rate zones, from your watch.</div>
+        </div>
+      ) : a.avgHr ? (
         <div className="section">
           <h4>Intensity</h4>
           <div style={{ display: "flex", gap: 4 }} aria-hidden="true">
             {ZONES.map((z, i) => <div key={z.name} style={{ flex: 1, height: 8, borderRadius: 4, background: i === zi ? ZONE_COLORS[i] : "var(--surface-3)" }} title={z.name} />)}
           </div>
-          <div className="note" style={{ marginTop: 6 }}>Average HR at {Math.round(hrPct * 100)}% of max → <b>{ZONES[zi]?.name}</b></div>
+          <div className="note" style={{ marginTop: 6 }}>Average HR at {Math.round(hrPct * 100)}% of max → <b>{ZONES[zi]?.name}</b>{a.id.startsWith("gc-") && !a.detailsAt ? ". Exact zone times and laps arrive with the next Garmin sync." : ""}</div>
         </div>
       ) : null}
+      {(a.laps?.length ?? 0) > 1 && <LapTable a={a} u={u} />}
       {a.manual && (
         <div className="section" style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
           <button className="btn" onClick={onEdit}>Edit workout</button>
