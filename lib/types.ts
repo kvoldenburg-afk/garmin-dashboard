@@ -88,9 +88,30 @@ export interface Settings {
   goalSport: Sport | "all";
 }
 
+export interface Shoe {
+  id: string;
+  name: string;
+  /** Distance already on the shoe before Pulse started counting. */
+  startKm: number;
+  /** As the default shoe, it collects runs from this day on (YYYY-MM-DD). */
+  since: string;
+  /** Retirement nudge. */
+  limitKm: number;
+  retired?: boolean;
+}
+
+export interface Gear {
+  shoes: Shoe[];
+  /** Shoe that runs go to automatically (runs on or after its `since` day). */
+  defaultShoe?: string;
+  /** Per-activity choice: a shoe id, or "none" to count it for no shoe. */
+  assign: Record<string, string>;
+}
+
 export interface DataSet {
   source: "demo" | "csv" | "garmin";
   updatedAt: string;
   activities: Activity[];
   daily: DailyWellness[];
+  gear?: Gear;
 }

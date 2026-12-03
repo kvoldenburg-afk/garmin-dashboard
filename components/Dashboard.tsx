@@ -1,6 +1,9 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { Activity, DailyWellness, DataSet, HrSample, Muscle, Settings, Sport } from "@/lib/types";
+import type { Activity, DailyWellness, DataSet, Gear, HrSample, Muscle, Settings, Shoe, Sport } from "@/lib/types";
+import { currentRecords, prHistory, prLabels, RUN_BANDS, runVolumeRecords } from "@/lib/records";
+import type { PrEvent } from "@/lib/records";
+import { DEFAULT_LIMIT_KM, EMPTY_GEAR, newShoeId, NO_SHOE, SHOE_SPORTS, shoeFor, shoeStats } from "@/lib/shoes";
 import { MUSCLE_LABEL, MUSCLES, SPORT_COLOR, SPORT_LABEL, SPORTS } from "@/lib/types";
 import { applyHr, localToMs, makeWorkout, msToLocal, pendingHrDates, workoutTitle } from "@/lib/workout";
 import { makeDemo } from "@/lib/demo";
@@ -58,7 +61,9 @@ function mergeSync(data: DataSet, j: { activities: Activity[]; daily: DailyWelln
     return o;
   };
   const daily = [...dmap.values()].map(clean).filter((d) => Object.keys(d).length > 1).sort((x, y) => x.date.localeCompare(y.date));
-  return { source: "garmin", updatedAt: new Date().toISOString(), activities, daily };
+  // Shoes belong to this device's data, not to Garmin: keep them across syncs.
+  const extra = data.source === "demo" ? {} : { gear: data.gear };
+  return { ...extra, source: "garmin", updatedAt: new Date().toISOString(), activities, daily };
 }
 
 async function runSync(secret: string, days: number, hrDates: string[] = []): Promise<SyncResult> {
@@ -128,6 +133,7 @@ export default function Dashboard() {
     setTab(h.tab); setRange(h.range); setSport(h.sport);
   }, []);
   useEffect(() => { if (data && data.source !== "demo") save(LS_DATA, data); }, [data]);
+
   useEffect(() => { save(LS_SETTINGS, settings); }, [settings]);
   useEffect(() => { if (data) writeHash(tab, range, sport); }, [data, tab, range, sport]);
 
@@ -232,7 +238,7 @@ export default function Dashboard() {
       )}
 
       <main id="panel" role="tabpanel" aria-labelledby={`tab-${tab}`} className={filters ? "" : "no-filters"}>
-        <Views tab={tab} data={data} settings={settings} range={range} sport={sport} onSelect={setSelected} go={go} openData={() => setPane("sources")} />
+        <Views tab={tab} data={data} settings={settings} range={range} sport={sport} onSelect={setSelected} go={go} openData={() => setPane("sources")} setData={setData} />
       </main>
 
       <nav className="bottomnav" role="tablist" aria-label="Sections">
@@ -242,6 +248,7 @@ export default function Dashboard() {
       {pane && <DataModal pane={pane} setPane={setPane} data={data} setData={setData} settings={settings} setSettings={setSettings} sync={sync} doSync={doSync} onClose={() => setPane(null)} />}
       {selected && (
         <ActivityModal a={selected} settings={settings} hr={hrProfile(data.activities, data.daily, settings)} onClose={() => setSelected(null)}
+          data={data} setData={setData}
           onEdit={() => { setWorkout(selected); setSelected(null); }}
           onDelete={() => { setData({ ...data, activities: data.activities.filter((x) => x.id !== selected.id) }); setSelected(null); }} />
       )}
@@ -299,6 +306,7 @@ function SyncChip({ data, sync, onRetry, onOpen }: { data: DataSet; sync: SyncSt
 interface ViewProps {
   tab: Tab; data: DataSet; settings: Settings; range: Range; sport: Sport | "all";
   onSelect: (a: Activity) => void; go: (t: Tab) => void; openData: () => void;
+  setData: React.Dispatch<React.SetStateAction<DataSet | null>>;
 }
 
 function Views(p: ViewProps) {
@@ -370,6 +378,7 @@ function FactorBars({ parts }: { parts: ReadinessPart[] }) {
 function Today({ data, settings, hr, onSelect, go }: Ctx) {
   const u = settings.units;
   const acts = data.activities;
+  const prs = useMemo(() => prLabels(prHistory(acts)), [acts]);
   const [metric, setMetric] = useState<"distance" | "time" | "load">("distance");
   const [weeks, setWeeks] = useState(16);
   const pmcAll = useMemo(() => pmc(acts, hr), [acts, hr]);
@@ -469,7 +478,7 @@ function Today({ data, settings, hr, onSelect, go }: Ctx) {
 
       <section className="card span-4" aria-labelledby="recent-h">
         <div className="card-head"><h2 id="recent-h">Recent activities</h2><button className="btn ghost" style={{ padding: "4px 8px", fontSize: 12 }} onClick={() => go("activities")}>See all</button></div>
-        <div className="act-list">{recent.map((a) => <ActRow key={a.id} a={a} u={u} onClick={() => onSelect(a)} compact />)}</div>
+        <div className="act-list">{recent.map((a) => <ActRow key={a.id} a={a} u={u} onClick={() => onSelect(a)} compact pr={prs.has(a.id)} />)}</div>
         {!recent.length && <div className="empty"><p>No activities yet.</p></div>}
       </section>
 
@@ -486,7 +495,7 @@ function CardHead({ id, title, children }: { id: string; title: React.ReactNode;
   return <div className="card-head"><h2 id={id}>{title}</h2><div className="head-meta">{children}</div></div>;
 }
 
-function Training({ settings, hr, inRange, rangeAll, pmcRange, data, range, sport }: Ctx) {
+function Training({ settings, hr, inRange, rangeAll, pmcRange, data, range, sport, setData, onSelect }: Ctx) {
   const u = settings.units;
   const zones = zoneTime(inRange, hr);
   const sports = bySport(rangeAll);
@@ -535,6 +544,10 @@ function Training({ settings, hr, inRange, rangeAll, pmcRange, data, range, spor
         <div className="note" style={{ marginTop: 10 }}>Always shows every sport, so you can see the balance.</div>
       </section>
 
+      <section className="card span-12" aria-labelledby="shoes-h">
+        <ShoesCard data={data} setData={setData} u={u} />
+      </section>
+
       <section className="card span-12" aria-labelledby="clock-h">
         <CardHead id="clock-h" title="Training clock"><span className="hint">Weekday × start hour</span><Scope sport={sport} range={range} /></CardHead>
         <Punchcard grid={punchcard(inRange)} />
@@ -544,13 +557,13 @@ function Training({ settings, hr, inRange, rangeAll, pmcRange, data, range, spor
 }
 
 /* ----------------------------- Activities ----------------------------- */
-function ActRow({ a, u, onClick, compact }: { a: Activity; u: Settings["units"]; onClick: () => void; compact?: boolean }) {
+function ActRow({ a, u, onClick, compact, pr }: { a: Activity; u: Settings["units"]; onClick: () => void; compact?: boolean; pr?: boolean }) {
   const pace = a.sport === "run" || a.sport === "walk" || a.sport === "hike" ? fmtPace(pacePerKm(a), u) : a.sport === "ride" ? fmtSpeed(a.distanceKm, a.movingS || a.durationS, u) : a.sport === "swim" && a.distanceKm ? `${fmtPace(pacePerKm(a) / 10, "km", false)} /100m` : "";
   return (
     <button className="act" onClick={onClick}>
       <div className="act-icon" style={{ background: `${SPORT_COLOR[a.sport]}26`, color: SPORT_COLOR[a.sport] }}><SportIcon sport={a.sport} size={20} /></div>
       <div style={{ minWidth: 0 }}>
-        <div className="act-title">{a.title}</div>
+        <div className="act-title">{a.title}{pr && <span className="pr-badge" title="Set a personal record">PR</span>}</div>
         <div className="act-sub">{fmtDate(a.start, { weekday: "short", day: "numeric", month: "short" })} · {a.start.slice(11, 16)}{a.hrStatus === "pending" ? " · waiting for HR" : ""}</div>
       </div>
       <div className="act-stats">
@@ -564,8 +577,9 @@ function ActRow({ a, u, onClick, compact }: { a: Activity; u: Settings["units"];
 }
 
 type SortKey = "start" | "distanceKm" | "durationS" | "avgHr" | "calories" | "ascentM" | "load";
-function Activities({ inRange, settings, onSelect, hr, range, sport }: Ctx) {
+function Activities({ inRange, settings, onSelect, hr, range, sport, data }: Ctx) {
   const u = settings.units;
+  const prs = useMemo(() => prLabels(prHistory(data.activities)), [data.activities]);
   const [q, setQ] = useState("");
   const [sort, setSort] = useState<{ k: SortKey; dir: 1 | -1 }>({ k: "start", dir: -1 });
   const [limit, setLimit] = useState(60);
@@ -605,7 +619,7 @@ function Activities({ inRange, settings, onSelect, hr, range, sport }: Ctx) {
               {rows.slice(0, limit).map((a) => (
                 <tr key={a.id} tabIndex={0} onClick={() => onSelect(a)} onKeyDown={rowKey(a)} aria-label={`${a.title}, ${fmtDate(a.start)}. Open details`}>
                   <td className="muted">{fmtDate(a.start, { day: "2-digit", month: "short", year: "2-digit" })}</td>
-                  <td><span style={{ display: "inline-flex", gap: 8, alignItems: "center" }}><span style={{ color: SPORT_COLOR[a.sport] }}><SportIcon sport={a.sport} size={15} /></span>{a.title}</span></td>
+                  <td><span style={{ display: "inline-flex", gap: 8, alignItems: "center" }}><span style={{ color: SPORT_COLOR[a.sport] }}><SportIcon sport={a.sport} size={15} /></span>{a.title}{prs.has(a.id) && <span className="pr-badge" title="Set a personal record">PR</span>}</span></td>
                   <td className="r">{a.distanceKm ? fmtDist(a.distanceKm, u) : "–"}</td>
                   <td className="r">{fmtDur(a.durationS)}</td>
                   <td className="r">{a.distanceKm ? (a.sport === "ride" ? fmtSpeed(a.distanceKm, a.movingS || a.durationS, u) : fmtPace(pacePerKm(a), u)) : "–"}</td>
@@ -619,7 +633,7 @@ function Activities({ inRange, settings, onSelect, hr, range, sport }: Ctx) {
           </table>
         </div>
         <div className="act-list show-sm-grid">
-          {rows.slice(0, limit).map((a) => <ActRow key={a.id} a={a} u={u} onClick={() => onSelect(a)} />)}
+          {rows.slice(0, limit).map((a) => <ActRow key={a.id} a={a} u={u} onClick={() => onSelect(a)} pr={prs.has(a.id)} />)}
         </div>
         {rows.length > limit && <div style={{ textAlign: "center", marginTop: 14 }}><button className="btn" onClick={() => setLimit((l) => l + 100)}>Show more</button></div>}
         {!rows.length && <div className="empty"><p>No activities match.</p></div>}
@@ -675,9 +689,10 @@ function Records({ data, settings, onSelect }: Ctx) {
   const first = data.activities[0];
   return (
     <div className="grid">
+      <RecordsWall data={data} u={u} onSelect={onSelect} />
       <section className="card span-12">
         <div className="card-head">
-          <h2>Personal records</h2>
+          <h2>More records</h2>
           <div className="seg" role="group" aria-label="Sport">
             <button aria-pressed={sport === "all"} onClick={() => setSport("all")}>All</button>
             {SPORTS.filter((s) => data.activities.some((a) => a.sport === s)).map((s) => <button key={s} aria-pressed={sport === s} onClick={() => setSport(s)}>{SPORT_LABEL[s]}</button>)}
@@ -729,8 +744,194 @@ function Records({ data, settings, onSelect }: Ctx) {
 }
 
 /* ----------------------------- Activity detail ----------------------------- */
-function ActivityModal({ a, settings, hr, onClose, onEdit, onDelete }: { a: Activity; settings: Settings; hr: ReturnType<typeof hrProfile>; onClose: () => void; onEdit: () => void; onDelete: () => void }) {
+/* ----------------------------- Records wall ----------------------------- */
+function fmtRecord(e: PrEvent | { kind: "time" | "distance"; value: number }, u: Settings["units"]) {
+  return e.kind === "time" ? fmtDur(Math.round(e.value)) : fmtDist(e.value, u);
+}
+function fmtGain(e: PrEvent, u: Settings["units"]) {
+  if (e.prev === undefined) return "First record";
+  if (e.kind === "time") return `${fmtDur(Math.round(e.prev - e.value))} faster`;
+  return `+${fmtDist(e.value - e.prev, u)}`;
+}
+
+function RecordsWall({ data, u, onSelect }: { data: DataSet; u: Settings["units"]; onSelect: (a: Activity) => void }) {
+  const events = useMemo(() => prHistory(data.activities), [data.activities]);
+  const cur = currentRecords(events);
+  const vol = runVolumeRecords(data.activities);
+  const keys = [...RUN_BANDS.map((b) => b.key), "longest-run", "longest-ride"];
+  const recent = [...events].reverse();
+  const [all, setAll] = useState(false);
+  return (
+    <>
+      <section className="card span-12" aria-labelledby="wall-h">
+        <CardHead id="wall-h" title="Records wall"><span className="hint">All time</span></CardHead>
+        <div className="rec-grid">
+          {keys.map((k) => {
+            const e = cur.get(k);
+            const band = RUN_BANDS.find((b) => b.key === k);
+            const label = band?.label ?? (k === "longest-run" ? "Longest run" : "Longest ride");
+            if (!e) {
+              if (k === "longest-ride") return null;
+              return (
+                <div key={k} className="rec wall empty-rec">
+                  <div className="label">{label}</div><div className="value muted">–</div>
+                  <div className="sub">{band ? `No run of about ${band.label} yet` : "No runs yet"}</div>
+                </div>
+              );
+            }
+            return (
+              <button key={k} className="rec click wall" onClick={() => onSelect(e.activity)}>
+                <div className="label">{label}</div>
+                <div className="value">{fmtRecord(e, u)}</div>
+                <div className="sub">{band ? `${fmtPace(e.value / band.km, u)} · ` : ""}{fmtDate(e.activity.start, { day: "numeric", month: "short", year: "numeric" })}</div>
+                <div className="sub muted">{e.activity.title}</div>
+                {e.prev !== undefined && <div className="gain">{fmtGain(e, u)}</div>}
+              </button>
+            );
+          })}
+          {vol.week && (
+            <div className="rec wall"><div className="label">Biggest running week</div><div className="value">{fmtDist(vol.week[1], u)}</div><div className="sub">Week of {fmtDate(vol.week[0], { day: "numeric", month: "short", year: "numeric" })}</div></div>
+          )}
+          {vol.month && (
+            <div className="rec wall"><div className="label">Biggest running month</div><div className="value">{fmtDist(vol.month[1], u)}</div><div className="sub">{fmtDate(vol.month[0] + "-01", { month: "long", year: "numeric" })}</div></div>
+          )}
+        </div>
+        <div className="note" style={{ marginTop: 10 }}>
+          Distance records use whole runs of about that distance (e.g. 4.95–6.5 km for 5 km), timed by the clock including stops, like a race result, and scaled to the exact distance. A faster 5 km inside a longer run doesn&apos;t count. Treadmill runs count for distance only.
+        </div>
+      </section>
+
+      <section className="card span-12" aria-labelledby="prtl-h">
+        <CardHead id="prtl-h" title="Record timeline"><span className="hint">{events.length} records set</span></CardHead>
+        {recent.length ? (
+          <>
+            <ol className="pr-timeline">
+              {recent.slice(0, all ? recent.length : 8).map((e, i) => (
+                <li key={`${e.key}-${e.activity.id}-${i}`}>
+                  <button className="pr-row" onClick={() => onSelect(e.activity)}>
+                    <span className="pr-date muted">{fmtDate(e.activity.start, { day: "numeric", month: "short", year: "2-digit" })}</span>
+                    <span className="pr-what"><b>{e.label}</b> <span className="muted">· {e.activity.title}</span></span>
+                    <span className="pr-val">{fmtRecord(e, u)}</span>
+                    <span className={e.prev === undefined ? "pr-gain muted" : "pr-gain"}>{fmtGain(e, u)}</span>
+                  </button>
+                </li>
+              ))}
+            </ol>
+            {recent.length > 8 && <div style={{ textAlign: "center", marginTop: 10 }}><button className="btn" onClick={() => setAll(!all)}>{all ? "Show fewer" : `Show all ${recent.length}`}</button></div>}
+          </>
+        ) : <div className="empty"><p>No records yet: your first run will set some.</p></div>}
+      </section>
+    </>
+  );
+}
+
+/* ----------------------------- Shoes ----------------------------- */
+function ShoesCard({ data, setData, u }: { data: DataSet; setData: React.Dispatch<React.SetStateAction<DataSet | null>>; u: Settings["units"] }) {
+  const gear = data.gear ?? EMPTY_GEAR;
+  const stats = shoeStats(gear, data.activities);
+  const [edit, setEdit] = useState<Shoe | "new" | null>(null);
+  const [showRetired, setShowRetired] = useState(false);
+  const demo = data.source === "demo";
+  const put = (g: Gear) => setData((d) => (d ? { ...d, gear: g } : d));
+  const active = stats.filter((s) => !s.shoe.retired), retired = stats.filter((s) => s.shoe.retired);
+  const row = (s: (typeof stats)[number]) => {
+    const tone = s.pct >= 1 ? "var(--bad, #e5484d)" : s.pct >= 0.8 ? "var(--warning)" : "var(--accent)";
+    return (
+      <div key={s.shoe.id} className="shoe">
+        <div className="shoe-top">
+          <div style={{ minWidth: 0 }}>
+            <div className="shoe-name">{s.shoe.name}{gear.defaultShoe === s.shoe.id && !s.shoe.retired && <span className="chip static mini">Default</span>}{s.shoe.retired && <span className="chip static mini">Retired</span>}</div>
+            <div className="muted" style={{ fontSize: 12 }}>{s.runs} {s.runs === 1 ? "activity" : "activities"}{s.last ? ` · last ${fmtDate(s.last, { day: "numeric", month: "short" })}` : ""}{s.shoe.startKm ? ` · incl. ${fmtDist(s.shoe.startKm, u, 0)} before Pulse` : ""}</div>
+          </div>
+          <div className="shoe-km">{fmtDist(s.km, u, 0)}<small> / {fmtDist(s.shoe.limitKm, u, 0)}</small></div>
+        </div>
+        <div className="bar-track" aria-hidden="true"><div style={{ width: `${Math.min(100, s.pct * 100)}%`, background: tone }} /></div>
+        {s.pct >= 0.8 && !s.shoe.retired && <div className="note" style={{ marginTop: 4 }}>{s.pct >= 1 ? "Past its distance limit. Time to think about a new pair." : "Getting close to its distance limit."}</div>}
+        <div className="shoe-actions">
+          {!s.shoe.retired && gear.defaultShoe !== s.shoe.id && <button className="btn ghost sm" onClick={() => put({ ...gear, defaultShoe: s.shoe.id, shoes: gear.shoes.map((x) => (x.id === s.shoe.id ? { ...x, since: x.since || ymd(new Date()) } : x)) })}>Make default</button>}
+          <button className="btn ghost sm" onClick={() => setEdit(s.shoe)}>Edit</button>
+          <button className="btn ghost sm" onClick={() => put({ ...gear, shoes: gear.shoes.map((x) => (x.id === s.shoe.id ? { ...x, retired: !x.retired } : x)), defaultShoe: !s.shoe.retired && gear.defaultShoe === s.shoe.id ? undefined : gear.defaultShoe })}>{s.shoe.retired ? "Bring back" : "Retire"}</button>
+        </div>
+      </div>
+    );
+  };
+  return (
+    <>
+      <CardHead id="shoes-h" title="Shoes">{!demo && !edit && <button className="btn sm" onClick={() => setEdit("new")}>Add shoes</button>}</CardHead>
+      {edit ? (
+        <ShoeForm shoe={edit === "new" ? undefined : edit} u={u} isDefault={edit !== "new" && gear.defaultShoe === edit.id} first={!gear.shoes.length}
+          onCancel={() => setEdit(null)}
+          onDelete={edit === "new" ? undefined : () => {
+            const id = edit.id;
+            const assign = Object.fromEntries(Object.entries(gear.assign).filter(([, v]) => v !== id));
+            put({ shoes: gear.shoes.filter((x) => x.id !== id), assign, defaultShoe: gear.defaultShoe === id ? undefined : gear.defaultShoe });
+            setEdit(null);
+          }}
+          onSave={(sh, makeDefault) => {
+            const shoes = gear.shoes.some((x) => x.id === sh.id) ? gear.shoes.map((x) => (x.id === sh.id ? sh : x)) : [...gear.shoes, sh];
+            put({ ...gear, shoes, defaultShoe: makeDefault ? sh.id : gear.defaultShoe === sh.id ? undefined : gear.defaultShoe });
+            setEdit(null);
+          }} />
+      ) : demo ? (
+        <div className="empty"><p>Connect Garmin or import your data to track your shoes.</p></div>
+      ) : !gear.shoes.length ? (
+        <div className="empty"><p>Add your running shoes and Pulse counts the kilometres on each pair. Runs go to your default pair automatically; you can switch any run to another pair in its details.</p><button className="btn primary" onClick={() => setEdit("new")}>Add shoes</button></div>
+      ) : (
+        <>
+          <div className="shoes">{active.map(row)}</div>
+          {!active.length && <div className="note">All your shoes are retired. Add a new pair to keep counting.</div>}
+          {retired.length > 0 && <button className="btn ghost sm" style={{ marginTop: 8 }} onClick={() => setShowRetired(!showRetired)}>{showRetired ? "Hide" : "Show"} retired ({retired.length})</button>}
+          {showRetired && <div className="shoes" style={{ marginTop: 8 }}>{retired.map(row)}</div>}
+          {!gear.defaultShoe && active.length > 0 && <div className="note" style={{ marginTop: 8 }}>No default pair, so new runs aren&apos;t counted for any shoe. Make one pair the default, or pick a shoe in each run&apos;s details.</div>}
+        </>
+      )}
+    </>
+  );
+}
+
+function ShoeForm({ shoe, u, isDefault, first, onSave, onCancel, onDelete }: {
+  shoe?: Shoe; u: Settings["units"]; isDefault: boolean; first: boolean;
+  onSave: (s: Shoe, makeDefault: boolean) => void; onCancel: () => void; onDelete?: () => void;
+}) {
+  const k = u === "mi" ? 1.609344 : 1;
+  const [name, setName] = useState(shoe?.name ?? "");
+  const [startKm, setStartKm] = useState(shoe ? String(Math.round(shoe.startKm / k)) : "0");
+  const [limit, setLimit] = useState(String(Math.round((shoe?.limitKm ?? DEFAULT_LIMIT_KM) / k)));
+  const [since, setSince] = useState(shoe?.since ?? ymd(new Date()));
+  const [def, setDef] = useState(shoe ? isDefault : true);
+  const [sure, setSure] = useState(false);
+  const ok = name.trim().length > 0 && +limit > 0 && +startKm >= 0;
+  return (
+    <form className="shoe-form" onSubmit={(e) => { e.preventDefault(); if (ok) onSave({ id: shoe?.id ?? newShoeId(), name: name.trim(), startKm: (+startKm || 0) * k, limitKm: +limit * k, since, retired: shoe?.retired }, def); }}>
+      <div className="fields">
+        <label className="field">Name<input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Pegasus 41" autoFocus /></label>
+        <label className="field">Already run ({u})<input type="number" min={0} inputMode="numeric" value={startKm} onChange={(e) => setStartKm(e.target.value)} /></label>
+        <label className="field">Retire around ({u})<input type="number" min={1} inputMode="numeric" value={limit} onChange={(e) => setLimit(e.target.value)} /></label>
+        <label className="field">Count runs from<input type="date" value={since} onChange={(e) => setSince(e.target.value)} /></label>
+      </div>
+      <label className="check"><input type="checkbox" checked={def} onChange={(e) => setDef(e.target.checked)} /> Default pair: new runs count for these shoes automatically</label>
+      <div className="note">{first ? "Tip: set “Count runs from” to the day you started wearing them, and Pulse counts your synced runs since then." : "Runs from the “Count runs from” day onward go to the default pair."}</div>
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 12 }}>
+        <button className="btn primary" type="submit" disabled={!ok}>Save</button>
+        <button className="btn" type="button" onClick={onCancel}>Cancel</button>
+        {onDelete && (sure
+          ? <button className="btn danger" type="button" onClick={onDelete}>Yes, delete these shoes</button>
+          : <button className="btn danger ghost" type="button" onClick={() => setSure(true)}>Delete</button>)}
+      </div>
+    </form>
+  );
+}
+
+function ActivityModal({ a, settings, hr, onClose, onEdit, onDelete, data, setData }: {
+  a: Activity; settings: Settings; hr: ReturnType<typeof hrProfile>; onClose: () => void; onEdit: () => void; onDelete: () => void;
+  data: DataSet; setData: React.Dispatch<React.SetStateAction<DataSet | null>>;
+}) {
   const u = settings.units;
+  const prs = useMemo(() => prLabels(prHistory(data.activities)), [data.activities]);
+  const myPrs = prs.get(a.id);
+  const gear = data.gear ?? EMPTY_GEAR;
+  const shoe = shoeFor(a, gear);
+  const pick = gear.assign[a.id];
   const stats: [string, string][] = [
     ["Distance", a.distanceKm ? fmtDist(a.distanceKm, u, 2) : "–"],
     ["Time", fmtDur(a.durationS)],
@@ -766,7 +967,31 @@ function ActivityModal({ a, settings, hr, onClose, onEdit, onDelete }: { a: Acti
           {a.hrStatus === "done" && <div className="note" style={{ marginTop: 8 }}>Calculated from {a.hrSamples} all-day heart-rate samples (about every 2 min, so max HR may read a little low). Calories are a heart-rate estimate (Keytel){a.calories ? "" : " — add age, weight and sex in Preferences, then edit and save this workout to recalculate"}.</div>}
         </div>
       )}
+      {myPrs && <div className="pr-banner" role="status"><span className="pr-badge">PR</span><span>Personal record when you did it: <b>{myPrs.join(", ")}</b></span></div>}
       <div className="stat-grid">{stats.map(([k, v]) => <div className="kpi" key={k}><div className="label">{k}</div><div className="value">{v}</div></div>)}</div>
+      {SHOE_SPORTS.has(a.sport) && data.source !== "demo" && gear.shoes.length > 0 && (
+        <div className="section">
+          <h4>Shoes</h4>
+          <label className="field" style={{ maxWidth: 340 }}>
+            <span className="sr-only">Shoes for this activity</span>
+            <select value={pick ?? ""} onChange={(e) => {
+              const v = e.target.value;
+              setData((d) => {
+                if (!d) return d;
+                const g = d.gear ?? EMPTY_GEAR;
+                const assign = { ...g.assign };
+                if (v) assign[a.id] = v; else delete assign[a.id];
+                return { ...d, gear: { ...g, assign } };
+              });
+            }}>
+              <option value="">Automatic{a.sport === "run" ? ` (${shoe && !pick ? shoe.name : "default pair"})` : " (none)"}</option>
+              {gear.shoes.filter((x) => !x.retired || x.id === pick).map((x) => <option key={x.id} value={x.id}>{x.name}{x.retired ? " (retired)" : ""}</option>)}
+              <option value={NO_SHOE}>No shoes / don&apos;t count</option>
+            </select>
+          </label>
+          <div className="note" style={{ marginTop: 6 }}>{shoe ? `Counts toward ${shoe.name}.` : "Not counted for any shoes."}</div>
+        </div>
+      )}
       {a.avgHr ? (
         <div className="section">
           <h4>Intensity</h4>
