@@ -1,4 +1,5 @@
 "use client";
+import { predictRaces, PREDICT_WINDOW_DAYS } from "@/lib/predict";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Activity, DailyWellness, DataSet, Gear, HrSample, Muscle, Settings, Shoe, Sport } from "@/lib/types";
 import { currentRecords, prHistory, prLabels, RUN_BANDS, runVolumeRecords } from "@/lib/records";
@@ -736,6 +737,8 @@ function Training({ settings, hr, inRange, rangeAll, pmcRange, data, range, spor
         {sport !== "all" && sport !== "run" ? <div className="empty"><p>Pace trend is for runs. Switch the sport filter to Run or All sports.</p></div> : <PaceTrend runs={runs} units={u} />}
       </section>
 
+      <RacePredictor data={data} settings={settings} onSelect={onSelect} />
+
       <section className="card span-5" aria-labelledby="zone-h">
         <CardHead id="zone-h" title="Intensity distribution"><Scope sport={sport} range={range} /></CardHead>
         <HBars rows={zones.map((z, i) => ({ label: z.zone, value: z.seconds, color: ZONE_COLORS[i], sub: `${z.pct}%` }))} fmt={(v) => fmtHours(v)} />
@@ -746,6 +749,40 @@ function Training({ settings, hr, inRange, rangeAll, pmcRange, data, range, spor
       </section>
 
     </div>
+  );
+}
+
+function RacePredictor({ data, settings, onSelect }: Pick<Ctx, "data" | "settings" | "onSelect">) {
+  const u = settings.units;
+  const preds = useMemo(() => predictRaces(data.activities), [data.activities]);
+  const CONF = { high: "Solid", medium: "Rough", low: "Ballpark" } as const;
+  const clock = (sec: number) => {
+    const t = Math.round(sec), h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), x = String(t % 60).padStart(2, "0");
+    return h ? `${h}:${String(m).padStart(2, "0")}:${x}` : `${m}:${x}`;
+  };
+  return (
+    <section className="card span-12" aria-labelledby="predict-h">
+      <CardHead id="predict-h" title="Race predictor"><span className="hint">from your best runs · last {PREDICT_WINDOW_DAYS} days</span></CardHead>
+      {preds.length === 0 ? (
+        <div className="empty"><p>Run at least 3 km in the last {PREDICT_WINDOW_DAYS} days to get race predictions.</p></div>
+      ) : (
+        <div className="predict-grid">
+          {preds.map((p) => (
+            <button key={p.key} className="predict tap" onClick={() => onSelect(p.source)}
+              aria-label={`${p.label}: predicted ${clock(p.seconds)}, from ${p.source.title} on ${fmtDate(p.source.start)}`}>
+              <div className="eyebrow">{p.label}</div>
+              <div className="predict-time">{clock(p.seconds)}</div>
+              <div className="predict-pace">{fmtPace(p.seconds / p.km, u)}</div>
+              <div className="predict-src"><span className={`conf conf-${p.confidence}`}>{CONF[p.confidence]}</span> from {fmtDist(p.source.distanceKm, u)} on {fmtDate(p.source.start, { day: "numeric", month: "short" })}</div>
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="note" style={{ marginTop: 12 }}>
+        Each recent run is extrapolated with Riegel&apos;s formula and the fastest result counts, so hard efforts move these more than easy days.
+        Predictions from much shorter runs are optimistic, especially for the marathon, which also needs the long-run volume behind it. Tap a card to see the run it came from.
+      </div>
+    </section>
   );
 }
 
