@@ -14,13 +14,13 @@ export const SPORT_LABEL: Record<Sport, string> = {
 
 /** Fixed categorical order (validated dark-surface steps). Color follows the sport, never its rank. */
 export const SPORT_COLOR: Record<Sport, string> = {
-  run: "#3987e5",
-  ride: "#d95926",
-  swim: "#199e70",
-  walk: "#c98500",
-  hike: "#d55181",
-  strength: "#008300",
-  other: "#9085e9",
+  run: "#edb86a",
+  ride: "#6fd3b5",
+  swim: "#7cc6ee",
+  walk: "#d9c9a3",
+  hike: "#e8958f",
+  strength: "#b7a4f5",
+  other: "#8f9bb3",
 };
 
 export type Muscle = "chest" | "back" | "triceps" | "biceps" | "shoulders" | "legs";

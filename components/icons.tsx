@@ -33,3 +33,7 @@ export function SportIcon({ sport, size = 18 }: { sport: Sport; size?: number })
     default: return <S size={size}><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 3" /></S>;
   }
 }
+export const IconPlus = (p: P) => <S {...p}><path d="M12 5v14M5 12h14" /></S>;
+export const IconBack = (p: P) => <S {...p}><path d="m15 6-6 6 6 6" /></S>;
+export const IconChevron = (p: P) => <S {...p}><path d="m9 6 6 6-6 6" /></S>;
+export const IconGear = IconSettings;

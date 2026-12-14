@@ -12,18 +12,18 @@ import {
   PmcPoint, rolling, startOfWeek, today, WeekRow, ymd,
 } from "@/lib/metrics";
 
-const GRID = "#26272b";
-const AXIS = { stroke: "transparent", tickLine: false, tick: { fill: "#8d8c86", fontSize: 11 } } as const;
+const GRID = "#24252c";
+const AXIS = { stroke: "transparent", tickLine: false, tick: { fill: "#a4a4ae", fontSize: 11 } } as const;
 export const C = {
-  fitness: "#3987e5", // blue — slot 1
-  fatigue: "#d55181", // magenta
+  fitness: "#7cc6ee", // recovery blue — slot 1
+  fatigue: "#b7a4f5", // lavender
   form: "#8d8c86",
-  aqua: "#199e70",
-  yellow: "#c98500",
-  violet: "#9085e9",
-  orange: "#d95926",
+  aqua: "#6fd3b5",
+  yellow: "#edb86a",
+  violet: "#b7a4f5",
+  orange: "#e8958f",
 };
-const YEAR_COLORS = ["#5e5d58", "#9085e9", "#199e70", "#3987e5"]; // oldest → current (current = strongest)
+const YEAR_COLORS = ["#5e5d66", "#b7a4f5", "#7cc6ee", "#edb86a"]; // oldest → current (current = strongest)
 
 function useWidth<T extends HTMLElement>() {
   const ref = useRef<T>(null);
@@ -372,7 +372,7 @@ function hiLoStep(vals: number[]) {
 }
 
 /* ---------- ring ---------- */
-export function Ring({ value, size = 156, color, track = "#2a2b30", children }: { value: number; size?: number; color: string; track?: string; children?: React.ReactNode }) {
+export function Ring({ value, size = 156, color, track = "#24252c", children }: { value: number; size?: number; color: string; track?: string; children?: React.ReactNode }) {
   const r = size / 2 - 10, c = 2 * Math.PI * r, v = Math.max(0, Math.min(100, value));
   return (
     <div className="ring-wrap" style={{ width: size, height: size }}>

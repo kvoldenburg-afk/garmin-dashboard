@@ -16,13 +16,26 @@ import {
 import type { ReadinessPart, Tone } from "@/lib/metrics";
 import { C, HBars, Heatmap, Legend, PaceTrend, PmcChart, Punchcard, Ring, WeeklyBars, WellnessBars, WellnessLine, YearRace } from "./charts";
 import {
-  IconAlert, IconCheck, IconDownload, IconFlame, IconHeart, IconHome, IconList, IconSync,
+  IconAlert, IconBack, IconCheck, IconChevron, IconDownload, IconFlame, IconGear, IconHeart, IconHome, IconList, IconPlus, IconSync,
   IconTrend, IconTrophy, IconUp, IconDown, IconUpload, IconX, SportIcon,
 } from "./icons";
 import Modal from "./Modal";
 
-type Tab = "today" | "training" | "activities" | "health" | "records";
-const TABS: Tab[] = ["today", "training", "activities", "health", "records"];
+/** Main sections (bottom bar) plus the detail screens one tap below them. */
+type MainTab = "today" | "journal" | "body" | "records";
+type Tab = MainTab | "readiness" | "load" | "recovery" | "year" | "allrecords" | "gear";
+const TABS: Tab[] = ["today", "journal", "body", "records", "readiness", "load", "recovery", "year", "allrecords", "gear"];
+/** Which main section a screen belongs to (for the highlighted tab and the back link). */
+const PARENT: Record<Tab, MainTab> = {
+  today: "today", journal: "journal", body: "body", records: "records",
+  readiness: "today", load: "body", recovery: "body", year: "body", allrecords: "records", gear: "records",
+};
+const TAB_TITLE: Record<Tab, string> = {
+  today: "Today", journal: "Journal", body: "Body", records: "Records", readiness: "Readiness", load: "Training load",
+  recovery: "Recovery", year: "Year", allrecords: "All records", gear: "Shoes",
+};
+/** Old links (#training, #activities, #health) still open the right place. */
+const LEGACY_TAB: Record<string, Tab> = { overview: "today", training: "load", activities: "journal", health: "recovery" };
 type Range = "30d" | "90d" | "6m" | "1y" | "all";
 const RANGES: Range[] = ["30d", "90d", "6m", "1y", "all"];
 const RANGE_DAYS: Record<Range, number> = { "30d": 30, "90d": 90, "6m": 182, "1y": 365, all: 99999 };
@@ -30,12 +43,13 @@ const RANGE_LABEL: Record<Range, string> = { "30d": "30D", "90d": "90D", "6m": "
 const DEFAULT_RANGE: Range = "90d";
 /** Which global filters each tab uses. Tabs not listed show no filter bar. */
 const TAB_FILTERS: Partial<Record<Tab, { range: boolean; sport: boolean }>> = {
-  training: { range: true, sport: true },
-  activities: { range: true, sport: true },
-  health: { range: true, sport: false },
+  journal: { range: true, sport: true },
+  load: { range: true, sport: true },
+  recovery: { range: true, sport: false },
+  year: { range: true, sport: true },
 };
-const ZONE_COLORS = ["#5e5d58", "#3987e5", "#199e70", "#c98500", "#d95926"]; // ordinal, labelled
-const TONE_COLOR: Record<Tone, string> = { push: "#0ca30c", steady: "#3987e5", easy: "#c98500", rest: "#9085e9" };
+const ZONE_COLORS = ["#5e5d66", "#7cc6ee", "#6fd3b5", "#edb86a", "#e8958f"]; // ordinal, labelled
+const TONE_COLOR: Record<Tone, string> = { push: "#6fd3b5", steady: "#7cc6ee", easy: "#edb86a", rest: "#b7a4f5" };
 
 const LS_DATA = "pulse.data.v1";
 const LS_SETTINGS = "pulse.settings.v1";
@@ -85,7 +99,7 @@ const getSecret = () => { try { return localStorage.getItem(LS_SECRET); } catch 
 function readHash(): { tab: Tab; range: Range; sport: Sport | "all" } {
   const [t, q = ""] = window.location.hash.slice(1).split("?");
   const p = new URLSearchParams(q);
-  const tab = (t === "overview" ? "today" : t) as Tab;
+  const tab = (LEGACY_TAB[t] ?? t) as Tab;
   const range = p.get("range") as Range;
   const sport = p.get("sport") as Sport;
   return {
@@ -180,18 +194,18 @@ export default function Dashboard() {
     <div className={`shell ${data.source === "demo" ? "is-demo" : ""}`}>
       <header className="topbar">
         <div className="brand">
-          <div className="brand-mark"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 13h4l2-5 3 9 2-6 1 2h6" /></svg></div>
+          <div className="brand-mark"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1c1408" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 12h4l3-8 4 16 3-8h4" /></svg></div>
           <div>Pulse<small>Garmin training dashboard</small></div>
         </div>
         <nav className="tabs" role="tablist" aria-label="Sections">
           {NAV.map((n) => (
-            <button key={n.id} id={`tab-${n.id}`} className="tab" role="tab" aria-selected={tab === n.id} aria-controls="panel" onClick={() => go(n.id)}>{n.icon}{n.label}</button>
+            <button key={n.id} id={`tab-${n.id}`} className="tab" role="tab" aria-selected={PARENT[tab] === n.id} aria-controls="panel" onClick={() => go(n.id)}>{n.icon}{n.label}</button>
           ))}
         </nav>
         <div className="top-actions">
-          <button className="btn" onClick={() => setWorkout("new")} disabled={data.source === "demo"} title={data.source === "demo" ? "Load your own data first" : "Log a gym workout"} aria-label="Log gym workout"><SportIcon sport="strength" size={16} /><span className="hide-md">Log workout</span></button>
+          <button className="btn primary hide-sm" onClick={() => setWorkout("new")} disabled={data.source === "demo"} title={data.source === "demo" ? "Load your own data first" : "Log a gym workout"} aria-label="Log gym workout"><IconPlus size={16} /><span className="hide-md">Log session</span></button>
           <SyncChip data={data} sync={sync} onRetry={retry} onOpen={() => setPane("sources")} />
-          <button className="btn primary" onClick={() => setPane("sources")} aria-label="Data and settings"><IconUpload size={16} /><span className="hide-md">Data & settings</span></button>
+          <button className="btn icon-btn" onClick={() => setPane("sources")} aria-label="Data and settings" title="Data & settings"><IconGear size={18} /></button>
         </div>
       </header>
 
@@ -237,12 +251,20 @@ export default function Dashboard() {
         </div>
       )}
 
-      <main id="panel" role="tabpanel" aria-labelledby={`tab-${tab}`} className={filters ? "" : "no-filters"}>
+      <main id="panel" role="tabpanel" aria-labelledby={`tab-${PARENT[tab]}`} className={filters ? "" : "no-filters"}>
+        {tab !== PARENT[tab] && (
+          <div className="subhead">
+            <button className="back" onClick={() => go(PARENT[tab])}><IconBack size={18} />{TAB_TITLE[PARENT[tab]]}</button>
+            <h1>{TAB_TITLE[tab]}</h1>
+          </div>
+        )}
         <Views tab={tab} data={data} settings={settings} range={range} sport={sport} onSelect={setSelected} go={go} openData={() => setPane("sources")} setData={setData} />
       </main>
 
-      <nav className="bottomnav" role="tablist" aria-label="Sections">
-        {NAV.map((n) => <button key={n.id} role="tab" aria-selected={tab === n.id} aria-controls="panel" onClick={() => go(n.id)}>{n.icon}{n.short}</button>)}
+      <nav className="bottomnav" aria-label="Sections">
+        {NAV.slice(0, 2).map((n) => <button key={n.id} aria-current={PARENT[tab] === n.id ? "page" : undefined} onClick={() => go(n.id)}>{n.icon}{n.short}</button>)}
+        <button className="log-fab" onClick={() => (data.source === "demo" ? setPane("sources") : setWorkout("new"))} aria-label="Log a gym session"><IconPlus size={24} /></button>
+        {NAV.slice(2).map((n) => <button key={n.id} aria-current={PARENT[tab] === n.id ? "page" : undefined} onClick={() => go(n.id)}>{n.icon}{n.short}</button>)}
       </nav>
 
       {pane && <DataModal pane={pane} setPane={setPane} data={data} setData={setData} settings={settings} setSettings={setSettings} sync={sync} doSync={doSync} onClose={() => setPane(null)} />}
@@ -266,12 +288,11 @@ export default function Dashboard() {
   );
 }
 
-const NAV: { id: Tab; label: string; short: string; icon: React.ReactNode }[] = [
-  { id: "today", label: "Today", short: "Today", icon: <IconHome size={18} /> },
-  { id: "training", label: "Training", short: "Training", icon: <IconTrend size={18} /> },
-  { id: "activities", label: "Activities", short: "Activities", icon: <IconList size={18} /> },
-  { id: "health", label: "Health", short: "Health", icon: <IconHeart size={18} /> },
-  { id: "records", label: "Records", short: "Records", icon: <IconTrophy size={18} /> },
+const NAV: { id: MainTab; label: string; short: string; icon: React.ReactNode }[] = [
+  { id: "today", label: "Today", short: "Today", icon: <IconHome size={20} /> },
+  { id: "journal", label: "Journal", short: "Journal", icon: <IconList size={20} /> },
+  { id: "body", label: "Body", short: "Body", icon: <IconTrend size={20} /> },
+  { id: "records", label: "Records", short: "Records", icon: <IconTrophy size={20} /> },
 ];
 
 /* ----------------------------- Sync status ----------------------------- */
@@ -323,10 +344,15 @@ function Views(p: ViewProps) {
   const ctx = { ...p, hr, inRange, rangeAll, sportActs, pmcAll, pmcRange, dailyRange };
   switch (p.tab) {
     case "today": return <Today {...ctx} />;
-    case "training": return <Training {...ctx} />;
-    case "activities": return <Activities {...ctx} />;
-    case "health": return <Health {...ctx} />;
-    case "records": return <Records {...ctx} />;
+    case "readiness": return <ReadinessView {...ctx} />;
+    case "journal": return <Journal {...ctx} />;
+    case "body": return <BodyView {...ctx} />;
+    case "load": return <Training {...ctx} />;
+    case "recovery": return <Health {...ctx} />;
+    case "year": return <YearView {...ctx} />;
+    case "records": return <RecordsHome {...ctx} />;
+    case "allrecords": return <Records {...ctx} />;
+    case "gear": return <GearView {...ctx} />;
   }
 }
 type Ctx = ViewProps & {
@@ -375,119 +401,295 @@ function FactorBars({ parts }: { parts: ReadinessPart[] }) {
   );
 }
 
+/** Everything Today and Readiness need: readiness, suggestion, latest wellness and form. */
+function useToday(data: DataSet, hr: ReturnType<typeof hrProfile>) {
+  const acts = data.activities;
+  return useMemo(() => {
+    const pmcAll = pmc(acts, hr);
+    const last = pmcAll[pmcAll.length - 1];
+    const ready = data.daily.length ? readiness(last, data.daily) : null;
+    const plan = suggestSession(ready?.score, last?.tsb);
+    const verdict = ready ? verdictText(ready.level, ready.parts) : last ? `${formLabel(last.tsb)}.` : "Not enough training data yet.";
+    const wellness = [...data.daily].reverse();
+    const pick = <K extends keyof DailyWellness>(k: K) => wellness.find((d) => d[k] !== undefined)?.[k];
+    return { last, ready, plan, verdict, hrv: pick("hrv") as number | undefined, rhr: pick("restingHr") as number | undefined, sleepS: pick("sleepS") as number | undefined, sleepScore: pick("sleepScore") as number | undefined };
+  }, [acts, data.daily, hr]);
+}
+const readyColor = (score?: number) => (score === undefined ? C.fitness : score >= 75 ? "#6fd3b5" : score >= 55 ? "#7cc6ee" : score >= 35 ? "#edb86a" : "#e8958f");
+
 function Today({ data, settings, hr, onSelect, go }: Ctx) {
   const u = settings.units;
   const acts = data.activities;
   const prs = useMemo(() => prLabels(prHistory(acts)), [acts]);
-  const [metric, setMetric] = useState<"distance" | "time" | "load">("distance");
-  const [weeks, setWeeks] = useState(16);
-  const pmcAll = useMemo(() => pmc(acts, hr), [acts, hr]);
+  const t = useToday(data, hr);
+  const { last, ready, plan } = t;
   const wk = startOfWeek(today()), lastWk = addDays(wk, -7);
   const sum = (from: Date, to: Date) => {
     const a = acts.filter((x) => { const d = parseDay(x.start); return d >= from && d < to; });
     return { n: a.length, km: a.reduce((s, x) => s + x.distanceKm, 0), s: a.reduce((s, x) => s + x.durationS, 0) };
   };
   const now = sum(wk, addDays(wk, 7));
-  // compare against the same number of days into last week
   const dayIdx = Math.round((today().getTime() - wk.getTime()) / 864e5) + 1;
   const prev = sum(lastWk, addDays(lastWk, dayIdx));
-  const last = pmcAll[pmcAll.length - 1];
-  const ready = data.daily.length ? readiness(last, data.daily) : null;
-  const plan = suggestSession(ready?.score, last?.tsb);
   const st = streaks(acts);
-
-  // yearly goal
   const year = today().getFullYear();
+  const goalActs = acts.filter((a) => a.start.startsWith(String(year)) && (settings.goalSport === "all" || a.sport === settings.goalSport));
+  const ytd = goalActs.reduce((s, a) => s + a.distanceKm, 0);
+  const lastAct = acts[acts.length - 1];
+  const hrvPart = ready?.parts.find((p) => p.label.startsWith("HRV"));
+  const rhrPart = ready?.parts.find((p) => p.label.startsWith("Resting"));
+  const days = Array.from({ length: 7 }, (_, i) => addDays(today(), i - 6));
+  const hour = new Date().getHours();
+  return (
+    <div className="stack">
+      <div className="greet">
+        <div className="eyebrow">{fmtDate(ymd(today()), { weekday: "long", day: "numeric", month: "long" })}</div>
+        <h1>{hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening"}</h1>
+      </div>
+      <div className="grid">
+        <button className="card span-7 tap ready-card" onClick={() => go("readiness")} aria-label="Readiness details">
+          {ready ? (
+            <Ring value={ready.score} color={readyColor(ready.score)} size={132}>
+              <div><div className="big num">{ready.score}</div><div className="lvl" style={{ color: readyColor(ready.score) }}>{ready.level}</div></div>
+            </Ring>
+          ) : (
+            <div className="form-only"><div className="big num">{last ? last.tsb.toFixed(0) : "–"}</div><div className="lvl">Form</div></div>
+          )}
+          <div className="ready-text">
+            <div className="eyebrow">Readiness</div>
+            <p className="verdict">{t.verdict.replace(/^[A-Za-z]+: /, "").replace(/^./, (c) => c.toUpperCase())}</p>
+            <span className="more">See what’s behind it <IconChevron size={14} /></span>
+          </div>
+        </button>
+        <div className="card span-5 call-card" style={{ background: TONE_COLOR[plan.tone] }}>
+          <div className="eyebrow">Today’s call</div>
+          <div className="call-title">{plan.title}</div>
+          <div className="call-detail">{plan.detail}</div>
+        </div>
+
+        <button className="span-12 tap vitals" onClick={() => go("recovery")} aria-label="Recovery details">
+          <div className="kpi"><div className="label">HRV</div><div className="value">{t.hrv ?? "–"}<small>ms</small></div><div className="delta">{hrvPart ? `${hrvPart.value} vs baseline` : "overnight"}</div></div>
+          <div className="kpi"><div className="label">Resting HR</div><div className="value">{t.rhr ?? "–"}<small>bpm</small></div><div className="delta">{rhrPart ? `${rhrPart.value} vs baseline` : "latest"}</div></div>
+          <div className="kpi"><div className="label">Sleep</div><div className="value">{t.sleepS ? fmtDur(t.sleepS, true) : "–"}</div><div className="delta">{t.sleepScore ? `Score ${t.sleepScore}` : "last night"}</div></div>
+        </button>
+
+        <button className="card span-6 tap" onClick={() => go("load")} aria-label="Training load details">
+          <div className="card-head"><h2>Training load</h2><IconChevron size={16} /></div>
+          <div className="form-strip">
+            <div><div className="value num">{last?.ctl.toFixed(0) ?? "–"}</div><div className="muted small">Fitness</div></div>
+            <div><div className="value num">{last?.atl.toFixed(0) ?? "–"}</div><div className="muted small">Fatigue</div></div>
+            <div><div className="value num accent">{last?.tsb.toFixed(0) ?? "–"}</div><div className="muted small">Form · {last ? formLabel(last.tsb).split(" – ")[0].toLowerCase() : ""}</div></div>
+          </div>
+        </button>
+
+        <section className="card span-6" aria-labelledby="week7-h">
+          <div className="card-head"><h2 id="week7-h">Last 7 days</h2><span className="hint">{fmtDist(now.km, u)} this week · streak {st.current} d</span></div>
+          <div className="week7">
+            {days.map((d) => {
+              const k = ymd(d);
+              const a = acts.filter((x) => dayOf(x) === k);
+              const isToday = k === ymd(today());
+              const top = a.sort((x, y) => y.durationS - x.durationS)[0];
+              const mark = top ? (top.distanceKm >= 1 ? Math.round(dist(top.distanceKm, u)) : SPORT_LABEL[top.sport][0]) : isToday ? "Now" : "–";
+              return (
+                <button key={k} className={`day ${top ? "has" : ""} ${isToday ? "now" : ""}`} disabled={!top} onClick={() => top && onSelect(top)}
+                  style={top ? { background: SPORT_COLOR[top.sport], borderColor: SPORT_COLOR[top.sport] } : undefined}
+                  aria-label={top ? `${top.title}, ${fmtDate(k)}` : `${fmtDate(k)}, rest`}>
+                  <span className="mark">{mark}</span><span className="dow">{d.toLocaleDateString("en-GB", { weekday: "narrow" })}</span>
+                </button>
+              );
+            })}
+          </div>
+          <div className="note" style={{ marginTop: 10 }}>This week {fmtDur(now.s, true)} · {now.n} {now.n === 1 ? "activity" : "activities"} ({now.n - prev.n >= 0 ? "+" : "−"}{Math.abs(now.n - prev.n)} vs same point last week)</div>
+        </section>
+
+        {lastAct && (
+          <button className="card span-7 tap" onClick={() => onSelect(lastAct)} aria-label={`Last activity: ${lastAct.title}`}>
+            <div className="card-head"><h2>Last effort · {fmtDate(lastAct.start, { weekday: "short", day: "numeric", month: "short" })}</h2>{prs.has(lastAct.id) ? <span className="pr-badge">PR</span> : <IconChevron size={16} />}</div>
+            <div className="effort-title">{lastAct.title}</div>
+            <div className="form-strip">
+              <div><div className="value num">{lastAct.distanceKm ? fmtDist(lastAct.distanceKm, u) : fmtDur(lastAct.durationS, true)}</div><div className="muted small">{lastAct.distanceKm ? "distance" : "time"}</div></div>
+              <div><div className="value num">{lastAct.distanceKm ? fmtDur(lastAct.durationS) : (lastAct.calories ? fmtInt(lastAct.calories) : "–")}</div><div className="muted small">{lastAct.distanceKm ? "time" : "kcal"}</div></div>
+              <div><div className="value num">{lastAct.avgHr ?? "–"}</div><div className="muted small">avg bpm</div></div>
+            </div>
+          </button>
+        )}
+
+        <button className="card span-5 tap" onClick={() => go("year")} aria-label="Year details">
+          <div className="card-head"><h2>{year} goal</h2><span className="hint">{fmtDist(ytd, u, 0)} / {fmtDist(settings.yearlyGoalKm, u, 0)}</span></div>
+          <div className="progress"><span style={{ width: `${Math.min(100, (ytd / settings.yearlyGoalKm) * 100)}%`, background: "var(--accent)" }} /></div>
+          <div className="note" style={{ marginTop: 8 }}>{Math.round((ytd / settings.yearlyGoalKm) * 100)}% done · {settings.goalSport === "all" ? "all sports" : SPORT_LABEL[settings.goalSport]}</div>
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function ReadinessView({ data, hr }: Ctx) {
+  const { last, ready, plan, verdict } = useToday(data, hr);
+  return (
+    <div className="grid">
+      <section className="card span-12 ready-card" aria-label="Readiness">
+        {ready ? (
+          <Ring value={ready.score} color={readyColor(ready.score)} size={132}>
+            <div><div className="big num">{ready.score}</div><div className="lvl" style={{ color: readyColor(ready.score) }}>{ready.level}</div></div>
+          </Ring>
+        ) : <div className="form-only"><div className="big num">{last ? last.tsb.toFixed(0) : "–"}</div><div className="lvl">Form</div></div>}
+        <div className="ready-text"><p className="verdict">{verdict}</p><div className="note">An estimate from form, HRV, sleep and resting heart rate — not Garmin&apos;s score.</div></div>
+      </section>
+      <section className="card span-7" aria-labelledby="factors-h">
+        <CardHead id="factors-h" title="What moves the score" />
+        {ready ? <FactorBars parts={ready.parts} /> : <p className="note">Connect Garmin sync to add HRV, sleep and resting heart rate.</p>}
+        <div className="note" style={{ marginTop: 12 }}>Starts at 60; each factor adds or takes away points. Prime 75+, Ready 55+, Moderate 35+, otherwise Low.</div>
+      </section>
+      <section className="card span-5 call-card" style={{ background: TONE_COLOR[plan.tone] }}>
+        <div className="eyebrow">So today</div><div className="call-title">{plan.title}</div><div className="call-detail">{plan.detail}</div>
+      </section>
+    </div>
+  );
+}
+
+function LinkRow({ title, sub, onClick }: { title: string; sub: string; onClick: () => void }) {
+  return <button className="link-row" onClick={onClick}><span><b>{title}</b><span className="muted small">{sub}</span></span><IconChevron size={18} /></button>;
+}
+
+function BodyView(p: Ctx) {
+  const { data, settings, hr, go } = p;
+  const u = settings.units;
+  const [metric, setMetric] = useState<"distance" | "time" | "load">("distance");
+  const [weeks, setWeeks] = useState(16);
+  const last = useMemo(() => { const x = pmc(data.activities, hr); return x[x.length - 1]; }, [data.activities, hr]);
+  const recent = data.daily.slice(-120);
+  return (
+    <div className="stack">
+      <div className="greet"><h1>Body</h1><div className="muted">How you’re trending</div></div>
+      <div className="grid">
+        <button className="card span-6 tap" onClick={() => go("load")} aria-label="Training load details">
+          <div className="card-head"><h2>Training load</h2><IconChevron size={16} /></div>
+          <div className="form-strip">
+            <div><div className="value num accent">{last?.tsb.toFixed(0) ?? "–"}</div><div className="muted small">Form · {last ? formLabel(last.tsb) : ""}</div></div>
+            <div><div className="value num">{last?.ctl.toFixed(0) ?? "–"}</div><div className="muted small">Fitness</div></div>
+            <div><div className="value num">{last?.atl.toFixed(0) ?? "–"}</div><div className="muted small">Fatigue</div></div>
+          </div>
+          <div className="note" style={{ marginTop: 8 }}>Fitness, fatigue and form over time, pace trend and intensity zones</div>
+        </button>
+        <section className="card span-6" aria-labelledby="bhrv-h">
+          <div className="card-head"><h2 id="bhrv-h">Overnight HRV</h2><button className="btn ghost sm" onClick={() => go("recovery")}>Recovery<IconChevron size={14} /></button></div>
+          {recent.some((d) => d.hrv) ? <WellnessLine data={recent} field="hrv" color="#7cc6ee" unit="ms" height={170} /> : <div className="empty"><p>No HRV data yet. Garmin sync adds it.</p></div>}
+        </section>
+        <section className="card span-6" aria-labelledby="bsleep-h">
+          <div className="card-head"><h2 id="bsleep-h">Sleep · last 14 nights</h2><span className="hint">dashed = 8h</span></div>
+          {recent.some((d) => d.sleepS) ? <WellnessBars data={data.daily.slice(-14)} field="sleepS" color="#7cc6ee" unit="h" transform={(v) => v / 3600} goal={8} digits={1} height={170} /> : <div className="empty"><p>No sleep data yet.</p></div>}
+        </section>
+        <section className="card span-6" aria-labelledby="bvol-h">
+          <div className="card-head">
+            <h2 id="bvol-h">Weekly volume</h2>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              <div className="seg" role="group" aria-label="Metric">{(["distance", "time", "load"] as const).map((m) => <button key={m} aria-pressed={metric === m} onClick={() => setMetric(m)}>{m === "distance" ? "Distance" : m === "time" ? "Time" : "Load"}</button>)}</div>
+              <div className="seg" role="group" aria-label="Weeks shown">{[8, 16, 52].map((w) => <button key={w} aria-pressed={weeks === w} onClick={() => setWeeks(w)}>{w}w</button>)}</div>
+            </div>
+          </div>
+          <WeeklyBars data={weekly(data.activities, weeks, metric, hr, u)} metric={metric} units={u} />
+        </section>
+        <div className="card span-12 links">
+          <LinkRow title="Training load" sub="Fitness, fatigue, form, pace trend and intensity" onClick={() => go("load")} />
+          <LinkRow title="Recovery" sub="Resting HR, HRV, sleep, steps, Body Battery and stress" onClick={() => go("recovery")} />
+          <LinkRow title="Year" sub="Goal, year vs year, sport mix and training clock" onClick={() => go("year")} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Journal(p: Ctx) {
+  const [cal, setCal] = useState(false);
+  return (
+    <div className="stack">
+      <div className="greet row-between">
+        <div><h1>Journal</h1><div className="muted">{fmtInt(p.data.activities.length)} activities</div></div>
+        <div className="seg" role="group" aria-label="View">
+          <button aria-pressed={!cal} onClick={() => setCal(false)}>List</button>
+          <button aria-pressed={cal} onClick={() => setCal(true)}>Calendar</button>
+        </div>
+      </div>
+      {cal ? (
+        <section className="card" aria-labelledby="heat-h">
+          <div className="card-head"><h2 id="heat-h">Last 12 months</h2><span className="hint">{fmtInt(streaks(p.data.activities.filter((a) => dayOf(a) >= ymd(addDays(today(), -365)))).activeDays)} active days · all sports</span></div>
+          <Heatmap acts={p.data.activities} units={p.settings.units} />
+        </section>
+      ) : <Activities {...p} />}
+    </div>
+  );
+}
+
+function YearView({ settings, data, sport, range, rangeAll, inRange }: Ctx) {
+  const u = settings.units;
+  const race = useMemo(() => yearRace(data.activities, sport, u), [data.activities, sport, u]);
+  const sports = bySport(rangeAll);
+  const year = today().getFullYear();
+  const acts = data.activities;
   const goalActs = acts.filter((a) => a.start.startsWith(String(year)) && (settings.goalSport === "all" || a.sport === settings.goalSport));
   const ytd = goalActs.reduce((s, a) => s + a.distanceKm, 0);
   const doy = (today().getTime() - new Date(year, 0, 1).getTime()) / 864e5 + 1;
   const expected = (settings.yearlyGoalKm * doy) / 365;
   const projected = (ytd / doy) * 365;
-  const recent = [...acts].slice(-6).reverse();
-  const readyColor = !ready ? C.fitness : ready.score >= 75 ? "#0ca30c" : ready.score >= 55 ? C.fitness : ready.score >= 35 ? "#fab219" : "#d03b3b";
-  const verdict = ready ? verdictText(ready.level, ready.parts) : last ? `${formLabel(last.tsb)}.` : "Not enough training data yet.";
-
+  const yearActs = acts.filter((a) => a.start.startsWith(String(year)));
   return (
     <div className="grid">
-      <section className="card span-12 today-card" aria-labelledby="today-h">
-        <div className="card-head">
-          <h2 id="today-h">{fmtDate(ymd(today()), { weekday: "long", day: "numeric", month: "long" })}</h2>
-          <span className="hint">{ready ? "Readiness is an estimate from form, HRV, sleep and resting HR — not Garmin's score" : "Based on form only"}</span>
-        </div>
-        <div className="today">
-          {ready ? (
-            <Ring value={ready.score} color={readyColor} size={148}>
-              <div><div className="big num">{ready.score}</div><div className="lvl">{ready.level}</div></div>
-            </Ring>
-          ) : (
-            <div className="form-only">
-              <div className="big num">{last ? last.tsb.toFixed(0) : "–"}</div>
-              <div className="lvl">Form</div>
-            </div>
-          )}
-          <div className="today-body">
-            <p className="verdict">{verdict}</p>
-            <div className="suggest" style={{ borderLeftColor: TONE_COLOR[plan.tone] }}>
-              <span className="k">Suggested today</span>
-              <span><b>{plan.title}</b><span className="secondary"> · {plan.detail}</span></span>
-            </div>
-            {ready ? <FactorBars parts={ready.parts} /> : (
-              <p className="note" style={{ marginTop: 12 }}>
-                Add Garmin sync to include HRV, sleep and resting HR. <button className="link" onClick={() => go("training")}>See fitness and fatigue in Training</button>
-              </p>
-            )}
-          </div>
-        </div>
-      </section>
-
-      <section className="card span-7" aria-labelledby="week-h">
-        <div className="card-head"><h2 id="week-h">This week</h2><span className="hint">{wk.toLocaleDateString("en-GB", { day: "numeric", month: "short" })} – today · all sports</span></div>
+      <section className="card span-12" aria-labelledby="ytot-h">
+        <CardHead id="ytot-h" title={`${year} so far`}><span className="hint">all sports</span></CardHead>
         <div className="kpis">
-          <div className="kpi"><div className="label">Distance</div><div className="value">{dist(now.km, u).toFixed(1)}<small>{u}</small></div><Delta cur={dist(now.km, u)} prev={dist(prev.km, u)} fmt={(v) => `${v.toFixed(1)} ${u}`} /></div>
-          <div className="kpi"><div className="label">Time</div><div className="value">{fmtDur(now.s, true)}</div><Delta cur={now.s} prev={prev.s} fmt={(v) => fmtDur(v, true)} /></div>
-          <div className="kpi"><div className="label">Activities</div><div className="value">{now.n}</div><Delta cur={now.n} prev={prev.n} fmt={(v) => String(v)} /></div>
-          <div className="kpi"><div className="label"><IconFlame size={13} />Streak</div><div className="value">{st.current}<small>days</small></div><div className="delta muted">Longest {st.longest} days</div></div>
+          <div className="kpi"><div className="label">Distance</div><div className="value">{fmtInt(dist(yearActs.reduce((s, a) => s + a.distanceKm, 0), u))}<small>{u}</small></div></div>
+          <div className="kpi"><div className="label">Time</div><div className="value">{fmtHours(yearActs.reduce((s, a) => s + a.durationS, 0))}</div></div>
+          <div className="kpi"><div className="label">Activities</div><div className="value">{fmtInt(yearActs.length)}</div></div>
+          <div className="kpi"><div className="label">Calories</div><div className="value">{fmtInt(yearActs.reduce((s, a) => s + (a.calories ?? 0), 0))}<small>kcal</small></div></div>
         </div>
       </section>
-
       <section className="card span-5" aria-labelledby="goal-h">
         <div className="card-head"><h2 id="goal-h">{year} goal</h2><span className="hint">{settings.goalSport === "all" ? "All sports" : SPORT_LABEL[settings.goalSport]}</span></div>
-        <div className="goal-figs num">
-          <span className="value">{fmtDist(ytd, u, 0)}</span>
-          <span className="muted">of {fmtDist(settings.yearlyGoalKm, u, 0)}</span>
-        </div>
-        <div className="progress" role="progressbar" aria-valuemin={0} aria-valuemax={Math.round(settings.yearlyGoalKm)} aria-valuenow={Math.round(ytd)} aria-label={`${year} goal progress`} title={`Expected by today: ${fmtDist(expected, u, 0)}`}>
-          <span style={{ width: `${Math.min(100, (ytd / settings.yearlyGoalKm) * 100)}%`, background: ytd >= expected ? "#0ca30c" : C.fitness }} />
+        <div className="goal-figs num"><span className="value">{fmtDist(ytd, u, 0)}</span><span className="muted">of {fmtDist(settings.yearlyGoalKm, u, 0)}</span></div>
+        <div className="progress" role="progressbar" aria-valuemin={0} aria-valuemax={Math.round(settings.yearlyGoalKm)} aria-valuenow={Math.round(ytd)} aria-label={`${year} goal progress`}>
+          <span style={{ width: `${Math.min(100, (ytd / settings.yearlyGoalKm) * 100)}%`, background: ytd >= expected ? "#6fd3b5" : "var(--accent)" }} />
           <i className="pace-mark" style={{ left: `${Math.min(100, (expected / settings.yearlyGoalKm) * 100)}%` }} />
         </div>
-        <div className="note" style={{ marginTop: 8 }}>
-          <b className="secondary">{ytd >= expected ? "Ahead of schedule" : `${fmtDist(expected - ytd, u, 0)} behind schedule`}</b> · on pace for {fmtDist(projected, u, 0)}. The white marker shows where you should be today.
-        </div>
+        <div className="note" style={{ marginTop: 8 }}><b className="secondary">{ytd >= expected ? "Ahead of schedule" : `${fmtDist(expected - ytd, u, 0)} behind schedule`}</b> · on pace for {fmtDist(projected, u, 0)}. The white marker is where you should be today. Change the goal in Data &amp; settings.</div>
       </section>
-
-      <section className="card span-8" aria-labelledby="vol-h">
-        <div className="card-head">
-          <h2 id="vol-h">Weekly volume</h2>
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            <div className="seg" role="group" aria-label="Metric">{(["distance", "time", "load"] as const).map((m) => <button key={m} aria-pressed={metric === m} onClick={() => setMetric(m)}>{m === "distance" ? "Distance" : m === "time" ? "Time" : "Load"}</button>)}</div>
-            <div className="seg" role="group" aria-label="Weeks shown">{[8, 16, 52].map((w) => <button key={w} aria-pressed={weeks === w} onClick={() => setWeeks(w)}>{w}w</button>)}</div>
-          </div>
-        </div>
-        <WeeklyBars data={weekly(acts, weeks, metric, hr, u)} metric={metric} units={u} />
+      <section className="card span-7" aria-labelledby="mix-h">
+        <CardHead id="mix-h" title="Sport mix"><Scope sport="all" range={range} /></CardHead>
+        <HBars rows={sports.sort((a, b) => b.durationS - a.durationS).map((x) => ({
+          label: SPORT_LABEL[x.sport], value: x.durationS, color: SPORT_COLOR[x.sport],
+          sub: `${x.count}× ${x.distanceKm ? "· " + fmtDist(x.distanceKm, u, 0) : ""}`, icon: <SportIcon sport={x.sport} size={15} />,
+        }))} fmt={(v) => fmtHours(v)} />
       </section>
-
-      <section className="card span-4" aria-labelledby="recent-h">
-        <div className="card-head"><h2 id="recent-h">Recent activities</h2><button className="btn ghost" style={{ padding: "4px 8px", fontSize: 12 }} onClick={() => go("activities")}>See all</button></div>
-        <div className="act-list">{recent.map((a) => <ActRow key={a.id} a={a} u={u} onClick={() => onSelect(a)} compact pr={prs.has(a.id)} />)}</div>
-        {!recent.length && <div className="empty"><p>No activities yet.</p></div>}
+      <section className="card span-12" aria-labelledby="yoy-h">
+        <CardHead id="yoy-h" title="Year vs year"><Scope sport={sport} label="All years" /></CardHead>
+        <YearRace data={race} units={u} goal={sport === settings.goalSport ? settings.yearlyGoalKm : undefined} />
       </section>
-
-      <section className="card span-12" aria-labelledby="heat-h">
-        <div className="card-head"><h2 id="heat-h">Last 12 months</h2><span className="hint">{fmtInt(streaks(acts.filter((a) => dayOf(a) >= ymd(addDays(today(), -365)))).activeDays)} active days · all sports</span></div>
-        <Heatmap acts={acts} units={u} />
+      <section className="card span-12" aria-labelledby="clock-h">
+        <CardHead id="clock-h" title="Training clock"><span className="hint">Weekday × start hour</span><Scope sport={sport} range={range} /></CardHead>
+        <Punchcard grid={punchcard(inRange)} />
       </section>
     </div>
   );
+}
+
+function RecordsHome({ data, settings, onSelect, go }: Ctx) {
+  return (
+    <div className="stack">
+      <div className="greet"><h1>Records</h1><div className="muted">{prHistory(data.activities).length} records set</div></div>
+      <div className="grid">
+        <RecordsWall data={data} u={settings.units} onSelect={onSelect} part="wall" />
+        <div className="card span-12 links">
+          <LinkRow title="All records & timeline" sub="Every PR, more records, streaks and all-time totals" onClick={() => go("allrecords")} />
+          <LinkRow title="Shoes" sub="Kilometres on each pair" onClick={() => go("gear")} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function GearView({ data, setData, settings }: Ctx) {
+  return <div className="grid"><section className="card span-12" aria-labelledby="shoes-h"><ShoesCard data={data} setData={setData} u={settings.units} /></section></div>;
 }
 
 /* ----------------------------- Training ----------------------------- */
@@ -530,28 +732,6 @@ function Training({ settings, hr, inRange, rangeAll, pmcRange, data, range, spor
         </div>
       </section>
 
-      <section className="card span-7" aria-labelledby="yoy-h">
-        <CardHead id="yoy-h" title="Year vs year"><Scope sport={sport} label="All years" /></CardHead>
-        <YearRace data={race} units={u} goal={sport === settings.goalSport ? settings.yearlyGoalKm : undefined} />
-      </section>
-
-      <section className="card span-5" aria-labelledby="mix-h">
-        <CardHead id="mix-h" title="Sport mix"><Scope sport="all" range={range} /></CardHead>
-        <HBars rows={sports.sort((a, b) => b.durationS - a.durationS).map((s) => ({
-          label: SPORT_LABEL[s.sport], value: s.durationS, color: SPORT_COLOR[s.sport],
-          sub: `${s.count}× ${s.distanceKm ? "· " + fmtDist(s.distanceKm, u, 0) : ""}`, icon: <SportIcon sport={s.sport} size={15} />,
-        }))} fmt={(v) => fmtHours(v)} />
-        <div className="note" style={{ marginTop: 10 }}>Always shows every sport, so you can see the balance.</div>
-      </section>
-
-      <section className="card span-12" aria-labelledby="shoes-h">
-        <ShoesCard data={data} setData={setData} u={u} />
-      </section>
-
-      <section className="card span-12" aria-labelledby="clock-h">
-        <CardHead id="clock-h" title="Training clock"><span className="hint">Weekday × start hour</span><Scope sport={sport} range={range} /></CardHead>
-        <Punchcard grid={punchcard(inRange)} />
-      </section>
     </div>
   );
 }
@@ -689,7 +869,7 @@ function Records({ data, settings, onSelect }: Ctx) {
   const first = data.activities[0];
   return (
     <div className="grid">
-      <RecordsWall data={data} u={u} onSelect={onSelect} />
+      <RecordsWall data={data} u={u} onSelect={onSelect} part="timeline" />
       <section className="card span-12">
         <div className="card-head">
           <h2>More records</h2>
@@ -754,19 +934,32 @@ function fmtGain(e: PrEvent, u: Settings["units"]) {
   return `+${fmtDist(e.value - e.prev, u)}`;
 }
 
-function RecordsWall({ data, u, onSelect }: { data: DataSet; u: Settings["units"]; onSelect: (a: Activity) => void }) {
+function RecordsWall({ data, u, onSelect, part }: { data: DataSet; u: Settings["units"]; onSelect: (a: Activity) => void; part: "wall" | "timeline" }) {
   const events = useMemo(() => prHistory(data.activities), [data.activities]);
   const cur = currentRecords(events);
   const vol = runVolumeRecords(data.activities);
   const keys = [...RUN_BANDS.map((b) => b.key), "longest-run", "longest-ride"];
   const recent = [...events].reverse();
   const [all, setAll] = useState(false);
+  // Hero: the longest standard distance you hold a time for (marathon > half > 10 km > 5 km).
+  const heroKey = [...RUN_BANDS].reverse().find((b) => cur.get(b.key))?.key;
+  const hero = heroKey ? cur.get(heroKey) : undefined;
   return (
     <>
+      {part === "wall" && (
+      <>
+      {hero && (
+        <button className="span-12 pr-hero" onClick={() => onSelect(hero.activity)}>
+          <span className="eyebrow">{hero.label} · {fmtDate(hero.activity.start, { day: "numeric", month: "short", year: "numeric" })}</span>
+          <span className="pr-hero-sub" style={{ fontWeight: 600, opacity: 1 }}>{hero.activity.title.trim()}</span>
+          <span className="pr-hero-time num">{fmtRecord(hero, u)}</span>
+          <span className="pr-hero-sub">{hero.prev === undefined ? `Your first ${hero.label.toLowerCase()}.` : `${fmtGain(hero, u)} than before.`}</span>
+        </button>
+      )}
       <section className="card span-12" aria-labelledby="wall-h">
         <CardHead id="wall-h" title="Records wall"><span className="hint">All time</span></CardHead>
         <div className="rec-grid">
-          {keys.map((k) => {
+          {keys.filter((k) => k !== heroKey).map((k) => {
             const e = cur.get(k);
             const band = RUN_BANDS.find((b) => b.key === k);
             const label = band?.label ?? (k === "longest-run" ? "Longest run" : "Longest ride");
@@ -800,6 +993,9 @@ function RecordsWall({ data, u, onSelect }: { data: DataSet; u: Settings["units"
           Distance records use whole runs of about that distance (e.g. 4.95–6.5 km for 5 km), timed by the clock including stops, like a race result, and scaled to the exact distance. A faster 5 km inside a longer run doesn&apos;t count. Treadmill runs count for distance only.
         </div>
       </section>
+      </>
+      )}
+      {part === "timeline" && (
 
       <section className="card span-12" aria-labelledby="prtl-h">
         <CardHead id="prtl-h" title="Record timeline"><span className="hint">{events.length} records set</span></CardHead>
@@ -821,6 +1017,7 @@ function RecordsWall({ data, u, onSelect }: { data: DataSet; u: Settings["units"
           </>
         ) : <div className="empty"><p>No records yet: your first run will set some.</p></div>}
       </section>
+      )}
     </>
   );
 }
