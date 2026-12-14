@@ -693,6 +693,7 @@ function RecordsHome({ data, settings, onSelect, go }: Ctx) {
       <div className="greet"><h1>Records</h1><div className="muted">{prHistory(data.activities).length} records set</div></div>
       <div className="grid">
         <RecordsWall data={data} u={settings.units} onSelect={onSelect} part="wall" />
+        <RacePredictor data={data} settings={settings} onSelect={onSelect} />
         <div className="card span-12 links">
           <LinkRow title="All records & timeline" sub="Every PR, more records, streaks and all-time totals" onClick={() => go("allrecords")} />
           <LinkRow title="Shoes" sub="Kilometres on each pair" onClick={() => go("gear")} />
@@ -732,12 +733,12 @@ function Training({ settings, hr, inRange, rangeAll, pmcRange, data, range, spor
         <div className="note" style={{ marginTop: 8 }}>42-day fitness vs 7-day fatigue from {inRange.some((a) => a.tss) ? "TSS" : "heart-rate TRIMP"} · max HR {hr.max}{hr.estimated ? " (est.)" : ""}, rest {hr.rest}</div>
       </section>
 
+      <RacePredictor data={data} settings={settings} onSelect={onSelect} />
+
       <section className="card span-7" aria-labelledby="pace-h">
         <CardHead id="pace-h" title="Running pace trend"><span className="hint">{runs.length} runs</span><Scope label={`Runs · ${RANGE_LABEL[range]}`} /></CardHead>
         {sport !== "all" && sport !== "run" ? <div className="empty"><p>Pace trend is for runs. Switch the sport filter to Run or All sports.</p></div> : <PaceTrend runs={runs} units={u} />}
       </section>
-
-      <RacePredictor data={data} settings={settings} onSelect={onSelect} />
 
       <section className="card span-5" aria-labelledby="zone-h">
         <CardHead id="zone-h" title="Intensity distribution"><Scope sport={sport} range={range} /></CardHead>
