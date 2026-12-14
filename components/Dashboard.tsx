@@ -415,6 +415,15 @@ function useToday(data: DataSet, hr: ReturnType<typeof hrProfile>) {
     return { last, ready, plan, verdict, hrv: pick("hrv") as number | undefined, rhr: pick("restingHr") as number | undefined, sleepS: pick("sleepS") as number | undefined, sleepScore: pick("sleepScore") as number | undefined };
   }, [acts, data.daily, hr]);
 }
+/** Day tiles: one blue per band of training load, light for easy days, deep for hard ones. */
+const LOAD_SHADES = [
+  { max: 40, bg: "#d6eefb", fg: "#0c2233", label: "very easy" },
+  { max: 80, bg: "#a6d8f4", fg: "#0c2233", label: "easy" },
+  { max: 130, bg: "#6bb6e8", fg: "#08192a", label: "moderate" },
+  { max: 200, bg: "#3487cf", fg: "#ffffff", label: "hard" },
+  { max: Infinity, bg: "#1c5aa6", fg: "#ffffff", label: "very hard" },
+];
+const loadShade = (load: number) => LOAD_SHADES.find((x) => load < x.max)!;
 const readyColor = (score?: number) => (score === undefined ? C.fitness : score >= 75 ? "#6fd3b5" : score >= 55 ? "#7cc6ee" : score >= 35 ? "#edb86a" : "#e8958f");
 
 function Today({ data, settings, hr, onSelect, go }: Ctx) {
@@ -489,17 +498,21 @@ function Today({ data, settings, hr, onSelect, go }: Ctx) {
               const k = ymd(d);
               const a = acts.filter((x) => dayOf(x) === k);
               const isToday = k === ymd(today());
-              const top = a.sort((x, y) => y.durationS - x.durationS)[0];
+              const top = [...a].sort((x, y) => y.durationS - x.durationS)[0];
+              const load = a.reduce((s, x) => s + activityLoad(x, hr), 0);
+              const shade = top ? loadShade(load) : undefined;
               const mark = top ? (top.distanceKm >= 1 ? Math.round(dist(top.distanceKm, u)) : SPORT_LABEL[top.sport][0]) : isToday ? "Now" : "–";
               return (
                 <button key={k} className={`day ${top ? "has" : ""} ${isToday ? "now" : ""}`} disabled={!top} onClick={() => top && onSelect(top)}
-                  style={top ? { background: SPORT_COLOR[top.sport], borderColor: SPORT_COLOR[top.sport] } : undefined}
-                  aria-label={top ? `${top.title}, ${fmtDate(k)}` : `${fmtDate(k)}, rest`}>
-                  <span className="mark">{mark}</span><span className="dow">{d.toLocaleDateString("en-GB", { weekday: "narrow" })}</span>
+                  title={top ? `${top.title} · load ${Math.round(load)} (${shade!.label})` : undefined}
+                  aria-label={top ? `${top.title}, ${fmtDate(k)}, ${shade!.label} day, load ${Math.round(load)}` : `${fmtDate(k)}, rest`}>
+                  <span className="mark" style={shade ? { background: shade.bg, borderColor: shade.bg, color: shade.fg } : undefined}>{mark}</span>
+                  <span className="dow">{d.toLocaleDateString("en-GB", { weekday: "narrow" })}</span>
                 </button>
               );
             })}
           </div>
+          <div className="load-key" aria-hidden="true"><span>Easy</span>{LOAD_SHADES.map((x) => <i key={x.bg} style={{ background: x.bg }} />)}<span>Hard</span></div>
           <div className="note" style={{ marginTop: 10 }}>This week {fmtDur(now.s, true)} · {now.n} {now.n === 1 ? "activity" : "activities"} ({now.n - prev.n >= 0 ? "+" : "−"}{Math.abs(now.n - prev.n)} vs same point last week)</div>
         </section>
 

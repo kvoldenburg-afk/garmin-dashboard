@@ -373,8 +373,11 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; font-varian
 .week7 { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
 .week7 .day { all: unset; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: 6px; cursor: default; }
 .week7 .day .mark { width: 100%; max-width: 44px; aspect-ratio: 1; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--border); display: grid; place-items: center; font-size: 12px; font-weight: 700; color: #5e5e68; }
-.week7 .day.has { cursor: pointer; background: none !important; }
-.week7 .day.has .mark { background: inherit; color: var(--on-accent); }
+.week7 .day.has { cursor: pointer; }
+.week7 .day.has .mark { border-width: 1px; }
+.load-key { display: flex; align-items: center; gap: 4px; margin-top: 10px; font-size: 11px; color: var(--text-muted); }
+.load-key i { width: 14px; height: 8px; border-radius: 3px; }
+.load-key span:first-child { margin-right: 4px; } .load-key span:last-child { margin-left: 4px; }
 .week7 .day.now .mark { border-color: var(--recovery); color: var(--recovery); background: #18232b; }
 .week7 .day .dow { font-size: 11px; color: var(--text-muted); }
 .week7 .day.has:focus-visible .mark { outline: 2px solid var(--text-primary); outline-offset: 2px; }
