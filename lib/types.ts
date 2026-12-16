@@ -98,6 +98,8 @@ export interface Shoe {
   /** Retirement nudge. */
   limitKm: number;
   retired?: boolean;
+  /** The colour the shoe is drawn in. */
+  color?: string;
 }
 
 export interface Gear {

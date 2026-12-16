@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import "./fx.css";
 
 export const metadata: Metadata = {
   title: "Pulse — Garmin Training Dashboard",

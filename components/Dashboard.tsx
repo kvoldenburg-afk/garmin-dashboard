@@ -21,18 +21,23 @@ import {
   IconTrend, IconTrophy, IconUp, IconDown, IconUpload, IconX, SportIcon,
 } from "./icons";
 import Modal from "./Modal";
+import { Backdrop, CountUp, FormScrub, LapRunner, Reactor, Roll, Spark, SpringPicker, WeekBars, YearRing, Zones, useEntrance, useTilt } from "./fx/widgets";
+import type { FormPoint, WeekDay } from "./fx/widgets";
+import { ShoeArt, SHOE_COLORS } from "./fx/ShoeArt";
+import { Fuel } from "./fx/Fuel";
+import { fuelFor } from "@/lib/fuel";
 
 /** Main sections (bottom bar) plus the detail screens one tap below them. */
-type MainTab = "today" | "journal" | "body" | "records";
+type MainTab = "today" | "journal" | "body" | "fuel" | "records";
 type Tab = MainTab | "readiness" | "load" | "recovery" | "year" | "allrecords" | "gear";
-const TABS: Tab[] = ["today", "journal", "body", "records", "readiness", "load", "recovery", "year", "allrecords", "gear"];
+const TABS: Tab[] = ["today", "journal", "body", "fuel", "records", "readiness", "load", "recovery", "year", "allrecords", "gear"];
 /** Which main section a screen belongs to (for the highlighted tab and the back link). */
 const PARENT: Record<Tab, MainTab> = {
-  today: "today", journal: "journal", body: "body", records: "records",
+  today: "today", journal: "journal", body: "body", fuel: "fuel", records: "records",
   readiness: "today", load: "body", recovery: "body", year: "body", allrecords: "records", gear: "records",
 };
 const TAB_TITLE: Record<Tab, string> = {
-  today: "Today", journal: "Journal", body: "Body", records: "Records", readiness: "Readiness", load: "Training load",
+  today: "Today", journal: "Journal", body: "Body", fuel: "Fuel", records: "Records", readiness: "Readiness", load: "Training load",
   recovery: "Recovery", year: "Year", allrecords: "All records", gear: "Shoes",
 };
 /** Old links (#training, #activities, #health) still open the right place. */
@@ -192,7 +197,8 @@ export default function Dashboard() {
   const presentSports = SPORTS.filter((s) => data.activities.some((a) => a.sport === s));
 
   return (
-    <div className={`shell ${data.source === "demo" ? "is-demo" : ""}`}>
+    <div className={`shell fx ${data.source === "demo" ? "is-demo" : ""}`}>
+      <Backdrop />
       <header className="topbar">
         <div className="brand">
           <div className="brand-mark"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1c1408" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 12h4l3-8 4 16 3-8h4" /></svg></div>
@@ -293,6 +299,7 @@ const NAV: { id: MainTab; label: string; short: string; icon: React.ReactNode }[
   { id: "today", label: "Today", short: "Today", icon: <IconHome size={20} /> },
   { id: "journal", label: "Journal", short: "Journal", icon: <IconList size={20} /> },
   { id: "body", label: "Body", short: "Body", icon: <IconTrend size={20} /> },
+  { id: "fuel", label: "Fuel", short: "Fuel", icon: <IconFlame size={20} /> },
   { id: "records", label: "Records", short: "Records", icon: <IconTrophy size={20} /> },
 ];
 
@@ -343,7 +350,15 @@ function Views(p: ViewProps) {
   const pmcRange = useMemo(() => pmcAll.filter((d) => d.date >= fromKey), [pmcAll, fromKey]);
   const dailyRange = useMemo(() => data.daily.filter((d) => d.date >= fromKey), [data.daily, fromKey]);
   const ctx = { ...p, hr, inRange, rangeAll, sportActs, pmcAll, pmcRange, dailyRange };
-  switch (p.tab) {
+  return <Entrance tab={p.tab}>{view(ctx)}</Entrance>;
+}
+function Entrance({ tab, children }: { tab: Tab; children: React.ReactNode }) {
+  const ref = useEntrance(tab);
+  return <div ref={ref} key={tab}>{children}</div>;
+}
+function view(ctx: Ctx) {
+  switch (ctx.tab) {
+    case "fuel": return <FuelView {...ctx} />;
     case "today": return <Today {...ctx} />;
     case "readiness": return <ReadinessView {...ctx} />;
     case "journal": return <Journal {...ctx} />;
@@ -416,31 +431,38 @@ function useToday(data: DataSet, hr: ReturnType<typeof hrProfile>) {
     return { last, ready, plan, verdict, hrv: pick("hrv") as number | undefined, rhr: pick("restingHr") as number | undefined, sleepS: pick("sleepS") as number | undefined, sleepScore: pick("sleepScore") as number | undefined };
   }, [acts, data.daily, hr]);
 }
-/** Day tiles: one blue per band of training load, light for easy days, deep for hard ones. */
+/** Day bars: one blue per band of training load, light for easy days, deep for hard ones. */
 const LOAD_SHADES = [
-  { max: 40, bg: "#d6eefb", fg: "#0c2233", label: "very easy" },
-  { max: 80, bg: "#a6d8f4", fg: "#0c2233", label: "easy" },
-  { max: 130, bg: "#6bb6e8", fg: "#08192a", label: "moderate" },
-  { max: 200, bg: "#3487cf", fg: "#ffffff", label: "hard" },
-  { max: Infinity, bg: "#1c5aa6", fg: "#ffffff", label: "very hard" },
+  { max: 40, bg: "#d6eefb", label: "very easy" },
+  { max: 80, bg: "#a6d8f4", label: "easy" },
+  { max: 130, bg: "#6bb6e8", label: "moderate" },
+  { max: 200, bg: "#3487cf", label: "hard" },
+  { max: Infinity, bg: "#1c5aa6", label: "very hard" },
 ];
 const loadShade = (load: number) => LOAD_SHADES.find((x) => load < x.max)!;
 const readyColor = (score?: number) => (score === undefined ? C.fitness : score >= 75 ? "#6fd3b5" : score >= 55 ? "#7cc6ee" : score >= 35 ? "#edb86a" : "#e8958f");
+const FACTOR_COLOR = (label: string) => (/^Form/.test(label) ? "#edb86a" : /^HRV/.test(label) ? "#7cc6ee" : /^Sleep/.test(label) ? "#b7a4f5" : /^Resting/.test(label) ? "#e8958f" : "#6fd3b5");
+const TONE_HOT: Record<Tone, number> = { push: 3, steady: 2, easy: 1, rest: 0 };
+
+function TiltCard({ className, children, ...rest }: React.HTMLAttributes<HTMLElement> & { as?: "section" | "button"; onClick?: () => void }) {
+  const ref = useTilt<HTMLElement>();
+  const Tag = (rest.as ?? "section") as "section";
+  const { as: _as, ...props } = rest; void _as;
+  return <Tag ref={ref as React.Ref<HTMLElement>} className={className} {...props}>{children}</Tag>;
+}
+
+function formPoints(all: ReturnType<typeof pmc>, days: number): FormPoint[] {
+  return all.slice(-days).map((p) => ({ date: p.date, label: fmtDate(p.date, { day: "numeric", month: "short" }), ctl: Math.round(p.ctl), atl: Math.round(p.atl), tsb: Math.round(p.tsb) }));
+}
 
 function Today({ data, settings, hr, onSelect, go }: Ctx) {
   const u = settings.units;
   const acts = data.activities;
-  const prs = useMemo(() => prLabels(prHistory(acts)), [acts]);
   const t = useToday(data, hr);
   const { last, ready, plan } = t;
-  const wk = startOfWeek(today()), lastWk = addDays(wk, -7);
-  const sum = (from: Date, to: Date) => {
-    const a = acts.filter((x) => { const d = parseDay(x.start); return d >= from && d < to; });
-    return { n: a.length, km: a.reduce((s, x) => s + x.distanceKm, 0), s: a.reduce((s, x) => s + x.durationS, 0) };
-  };
-  const now = sum(wk, addDays(wk, 7));
-  const dayIdx = Math.round((today().getTime() - wk.getTime()) / 864e5) + 1;
-  const prev = sum(lastWk, addDays(lastWk, dayIdx));
+  const pmcAll = useMemo(() => pmc(acts, hr), [acts, hr]);
+  const points = useMemo(() => formPoints(pmcAll, 60), [pmcAll]);
+  const marks = useMemo(() => points.map((p, i) => ({ i, a: acts.find((a) => dayOf(a) === p.date && a.distanceKm >= 21) })).filter((m) => m.a).map((m) => ({ i: m.i, label: m.a!.title.trim() })), [points, acts]);
   const st = streaks(acts);
   const year = today().getFullYear();
   const goalActs = acts.filter((a) => a.start.startsWith(String(year)) && (settings.goalSport === "all" || a.sport === settings.goalSport));
@@ -448,8 +470,23 @@ function Today({ data, settings, hr, onSelect, go }: Ctx) {
   const lastAct = acts[acts.length - 1];
   const hrvPart = ready?.parts.find((p) => p.label.startsWith("HRV"));
   const rhrPart = ready?.parts.find((p) => p.label.startsWith("Resting"));
-  const days = Array.from({ length: 7 }, (_, i) => addDays(today(), i - 6));
   const hour = new Date().getHours();
+  const daily = data.daily.slice(-21);
+  const week: WeekDay[] = Array.from({ length: 7 }, (_, i) => {
+    const d = addDays(today(), i - 6), k = ymd(d);
+    const a = acts.filter((x) => dayOf(x) === k);
+    const top = [...a].sort((x, y) => y.durationS - x.durationS)[0];
+    const load = a.reduce((s, x) => s + activityLoad(x, hr), 0);
+    return {
+      key: k, dow: d.toLocaleDateString("en-GB", { weekday: "short" }), date: fmtDate(k, { weekday: "long", day: "numeric", month: "short" }),
+      title: top ? top.title.trim() : k === ymd(today()) ? "Nothing yet today" : "Rest", load, color: top ? loadShade(load).bg : null, today: k === ymd(today()),
+      stats: top ? [
+        ...(top.distanceKm ? [[fmtDist(top.distanceKm, u), "distance"] as [string, string]] : []),
+        [fmtDur(top.durationS), "time"], ...(top.avgHr ? [[String(top.avgHr), "avg bpm"] as [string, string]] : []), [String(Math.round(load)), "load"],
+      ] : [],
+      open: top ? () => onSelect(top) : undefined,
+    };
+  });
   return (
     <div className="stack">
       <div className="greet">
@@ -457,83 +494,55 @@ function Today({ data, settings, hr, onSelect, go }: Ctx) {
         <h1>{hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening"}</h1>
       </div>
       <div className="grid">
-        <button className="card span-7 tap ready-card" onClick={() => go("readiness")} aria-label="Readiness details">
-          {ready ? (
-            <Ring value={ready.score} color={readyColor(ready.score)} size={132}>
-              <div><div className="big num">{ready.score}</div><div className="lvl" style={{ color: readyColor(ready.score) }}>{ready.level}</div></div>
-            </Ring>
-          ) : (
-            <div className="form-only"><div className="big num">{last ? last.tsb.toFixed(0) : "–"}</div><div className="lvl">Form</div></div>
-          )}
-          <div className="ready-text">
-            <div className="eyebrow">Readiness</div>
-            <p className="verdict">{t.verdict.replace(/^[A-Za-z]+: /, "").replace(/^./, (c) => c.toUpperCase())}</p>
-            <span className="more">See what’s behind it <IconChevron size={14} /></span>
+        <TiltCard className="card span-8 fx-ready" aria-labelledby="ready-h">
+          <div className="card-head"><h2 id="ready-h">Readiness</h2><button className="more link-btn" onClick={() => go("readiness")}>Details <IconChevron size={14} /></button></div>
+          <div className="fx-ready-body">
+            {ready ? (
+              <Reactor score={ready.score} level={ready.level} color={readyColor(ready.score)} parts={ready.parts.map((p) => ({ label: p.label, value: p.value, effect: p.effect, color: FACTOR_COLOR(p.label) }))}>
+                <p className="fx-verdict">{t.verdict.replace(/^[A-Za-z]+: /, "").replace(/^./, (c) => c.toUpperCase())}</p>
+              </Reactor>
+            ) : (
+              <><div className="form-only"><div className="big num">{last ? last.tsb.toFixed(0) : "–"}</div><div className="lvl">Form</div></div><p className="fx-verdict">{t.verdict}</p></>
+            )}
           </div>
-        </button>
-        <div className="card span-5 call-card" style={{ background: TONE_COLOR[plan.tone] }}>
-          <div className="eyebrow">Today’s call</div>
-          <div className="call-title">{plan.title}</div>
-          <div className="call-detail">{plan.detail}</div>
-        </div>
+        </TiltCard>
+        <TiltCard className="card span-4 call-card fx-call" aria-labelledby="call-h" style={{ background: TONE_COLOR[plan.tone] }}>
+          <div className="fx-scan" aria-hidden="true" />
+          <div><div className="eyebrow" id="call-h">Today’s call</div><div className="call-title">{plan.title}</div><div className="call-detail">{plan.detail}</div></div>
+          <Zones hot={TONE_HOT[plan.tone]} />
+        </TiltCard>
 
         <button className="span-12 tap vitals" onClick={() => go("recovery")} aria-label="Recovery details">
-          <div className="kpi"><div className="label">HRV</div><div className="value">{t.hrv ?? "–"}<small>ms</small></div><div className="delta">{hrvPart ? `${hrvPart.value} vs baseline` : "overnight"}</div></div>
-          <div className="kpi"><div className="label">Resting HR</div><div className="value">{t.rhr ?? "–"}<small>bpm</small></div><div className="delta">{rhrPart ? `${rhrPart.value} vs baseline` : "latest"}</div></div>
-          <div className="kpi"><div className="label">Sleep</div><div className="value">{t.sleepS ? fmtDur(t.sleepS, true) : "–"}</div><div className="delta">{t.sleepScore ? `Score ${t.sleepScore}` : "last night"}</div></div>
+          <div className="kpi"><div className="label">HRV</div><div className="value">{t.hrv ? <CountUp value={t.hrv} /> : "–"}<small>ms</small></div><div className="delta">{hrvPart ? `${hrvPart.value} vs baseline` : "overnight"}</div><Spark values={daily.map((d) => d.hrv ?? NaN).filter(Number.isFinite)} color="#7cc6ee" /></div>
+          <div className="kpi"><div className="label">Resting HR</div><div className="value">{t.rhr ? <CountUp value={t.rhr} /> : "–"}<small>bpm</small></div><div className="delta">{rhrPart ? `${rhrPart.value} vs baseline` : "latest"}</div><Spark values={daily.map((d) => d.restingHr ?? NaN).filter(Number.isFinite)} color="#e8958f" /></div>
+          <div className="kpi"><div className="label">Sleep</div><div className="value">{t.sleepS ? fmtDur(t.sleepS, true) : "–"}</div><div className="delta">{t.sleepScore ? `Score ${t.sleepScore}` : "last night"}</div><Spark values={daily.map((d) => (d.sleepS ?? NaN) / 3600).filter(Number.isFinite)} color="#b7a4f5" /></div>
+          <div className="kpi"><div className="label">Fitness</div><div className="value">{last ? <CountUp value={last.ctl} /> : "–"}<small>CTL</small></div><div className="delta accent">{last ? `Form ${last.tsb >= 0 ? "+" : ""}${last.tsb.toFixed(0)}, ${formLabel(last.tsb).split(" – ")[0].toLowerCase()}` : ""}</div><Spark values={points.slice(-21).map((p) => p.ctl)} color="#edb86a" /></div>
         </button>
 
-        <button className="card span-6 tap" onClick={() => go("load")} aria-label="Training load details">
-          <div className="card-head"><h2>Training load</h2><IconChevron size={16} /></div>
-          <div className="form-strip">
-            <div><div className="value num">{last?.ctl.toFixed(0) ?? "–"}</div><div className="muted small">Fitness</div></div>
-            <div><div className="value num">{last?.atl.toFixed(0) ?? "–"}</div><div className="muted small">Fatigue</div></div>
-            <div><div className="value num accent">{last?.tsb.toFixed(0) ?? "–"}</div><div className="muted small">Form · {last ? formLabel(last.tsb).split(" – ")[0].toLowerCase() : ""}</div></div>
-          </div>
-        </button>
-
-        <section className="card span-6" aria-labelledby="week7-h">
-          <div className="card-head"><h2 id="week7-h">Last 7 days</h2><span className="hint">{fmtDist(now.km, u)} this week · streak {st.current} d</span></div>
-          <div className="week7">
-            {days.map((d) => {
-              const k = ymd(d);
-              const a = acts.filter((x) => dayOf(x) === k);
-              const isToday = k === ymd(today());
-              const top = [...a].sort((x, y) => y.durationS - x.durationS)[0];
-              const load = a.reduce((s, x) => s + activityLoad(x, hr), 0);
-              const shade = top ? loadShade(load) : undefined;
-              const mark = top ? (top.distanceKm >= 1 ? Math.round(dist(top.distanceKm, u)) : SPORT_LABEL[top.sport][0]) : isToday ? "Now" : "–";
-              return (
-                <button key={k} className={`day ${top ? "has" : ""} ${isToday ? "now" : ""}`} disabled={!top} onClick={() => top && onSelect(top)}
-                  title={top ? `${top.title} · load ${Math.round(load)} (${shade!.label})` : undefined}
-                  aria-label={top ? `${top.title}, ${fmtDate(k)}, ${shade!.label} day, load ${Math.round(load)}` : `${fmtDate(k)}, rest`}>
-                  <span className="mark" style={shade ? { background: shade.bg, borderColor: shade.bg, color: shade.fg } : undefined}>{mark}</span>
-                  <span className="dow">{d.toLocaleDateString("en-GB", { weekday: "narrow" })}</span>
-                </button>
-              );
-            })}
-          </div>
-          <div className="load-key" aria-hidden="true"><span>Easy</span>{LOAD_SHADES.map((x) => <i key={x.bg} style={{ background: x.bg }} />)}<span>Hard</span></div>
-          <div className="note" style={{ marginTop: 10 }}>This week {fmtDur(now.s, true)} · {now.n} {now.n === 1 ? "activity" : "activities"} ({now.n - prev.n >= 0 ? "+" : "−"}{Math.abs(now.n - prev.n)} vs same point last week)</div>
+        <section className="card span-8" aria-labelledby="form-h">
+          <div className="card-head"><h2 id="form-h">Fitness and fatigue, drag to travel through time</h2><button className="more link-btn" onClick={() => go("load")}>Training load <IconChevron size={14} /></button></div>
+          <FormScrub points={points} marks={marks} />
         </section>
+        <TiltCard as="button" className="card span-4 tap fx-year" onClick={() => go("year")} aria-label="Year details">
+          <div className="card-head" style={{ width: "100%" }}><h2>{year} goal</h2><span className="hint">{fmtDist(settings.yearlyGoalKm, u, 0)}</span></div>
+          <YearRing done={dist(ytd, u)} goal={dist(settings.yearlyGoalKm, u)} label={`${u}, ${Math.round((ytd / settings.yearlyGoalKm) * 100)}%`} />
+        </TiltCard>
 
+        <section className="card span-7" aria-labelledby="week7-h">
+          <div className="card-head"><h2 id="week7-h">Last 7 days, tap a day</h2><span className="hint">streak {st.current} d, height and colour are load</span></div>
+          <WeekBars days={week} />
+        </section>
         {lastAct && (
-          <button className="card span-7 tap" onClick={() => onSelect(lastAct)} aria-label={`Last activity: ${lastAct.title}`}>
-            <div className="card-head"><h2>Last effort · {fmtDate(lastAct.start, { weekday: "short", day: "numeric", month: "short" })}</h2>{prs.has(lastAct.id) ? <span className="pr-badge">PR</span> : <IconChevron size={16} />}</div>
+          <TiltCard as="button" className="card span-5 tap" onClick={() => onSelect(lastAct)} aria-label={`Last activity: ${lastAct.title}`}>
+            <div className="card-head"><h2>Last effort, {fmtDate(lastAct.start, { weekday: "short", day: "numeric", month: "short" })}</h2><IconChevron size={16} /></div>
             <div className="effort-title">{lastAct.title}</div>
             <div className="form-strip">
               <div><div className="value num">{lastAct.distanceKm ? fmtDist(lastAct.distanceKm, u) : fmtDur(lastAct.durationS, true)}</div><div className="muted small">{lastAct.distanceKm ? "distance" : "time"}</div></div>
               <div><div className="value num">{lastAct.distanceKm ? fmtDur(lastAct.durationS) : (lastAct.calories ? fmtInt(lastAct.calories) : "–")}</div><div className="muted small">{lastAct.distanceKm ? "time" : "kcal"}</div></div>
               <div><div className="value num">{lastAct.avgHr ?? "–"}</div><div className="muted small">avg bpm</div></div>
             </div>
-          </button>
+          </TiltCard>
         )}
-
-        <button className="card span-5 tap" onClick={() => go("year")} aria-label="Year details">
-          <div className="card-head"><h2>{year} goal</h2><span className="hint">{fmtDist(ytd, u, 0)} / {fmtDist(settings.yearlyGoalKm, u, 0)}</span></div>
-          <div className="progress"><span style={{ width: `${Math.min(100, (ytd / settings.yearlyGoalKm) * 100)}%`, background: "var(--accent)" }} /></div>
-          <div className="note" style={{ marginTop: 8 }}>{Math.round((ytd / settings.yearlyGoalKm) * 100)}% done · {settings.goalSport === "all" ? "all sports" : SPORT_LABEL[settings.goalSport]}</div>
-        </button>
       </div>
     </div>
   );
@@ -543,24 +552,31 @@ function ReadinessView({ data, hr }: Ctx) {
   const { last, ready, plan, verdict } = useToday(data, hr);
   return (
     <div className="grid">
-      <section className="card span-12 ready-card" aria-label="Readiness">
-        {ready ? (
-          <Ring value={ready.score} color={readyColor(ready.score)} size={132}>
-            <div><div className="big num">{ready.score}</div><div className="lvl" style={{ color: readyColor(ready.score) }}>{ready.level}</div></div>
-          </Ring>
-        ) : <div className="form-only"><div className="big num">{last ? last.tsb.toFixed(0) : "–"}</div><div className="lvl">Form</div></div>}
-        <div className="ready-text"><p className="verdict">{verdict}</p><div className="note">An estimate from form, HRV, sleep and resting heart rate — not Garmin&apos;s score.</div></div>
+      <section className="card span-12 fx-ready" aria-label="Readiness">
+        <div className="fx-ready-body">
+          {ready ? <Reactor score={ready.score} level={ready.level} color={readyColor(ready.score)} parts={ready.parts.map((p) => ({ label: p.label, value: p.value, effect: p.effect, color: FACTOR_COLOR(p.label) }))}><p className="fx-verdict">{verdict}</p></Reactor>
+            : <div className="form-only"><div className="big num">{last ? last.tsb.toFixed(0) : "–"}</div><div className="lvl">Form</div></div>}
+          <div><div className="note">An estimate from form, HRV, sleep and resting heart rate, not Garmin&apos;s score. Starts at 60; each factor adds or takes away points. Prime 75+, Ready 55+, Moderate 35+, otherwise Low.</div></div>
+        </div>
       </section>
       <section className="card span-7" aria-labelledby="factors-h">
         <CardHead id="factors-h" title="What moves the score" />
         {ready ? <FactorBars parts={ready.parts} /> : <p className="note">Connect Garmin sync to add HRV, sleep and resting heart rate.</p>}
-        <div className="note" style={{ marginTop: 12 }}>Starts at 60; each factor adds or takes away points. Prime 75+, Ready 55+, Moderate 35+, otherwise Low.</div>
       </section>
-      <section className="card span-5 call-card" style={{ background: TONE_COLOR[plan.tone] }}>
-        <div className="eyebrow">So today</div><div className="call-title">{plan.title}</div><div className="call-detail">{plan.detail}</div>
+      <section className="card span-5 call-card fx-call" style={{ background: TONE_COLOR[plan.tone] }}>
+        <div className="fx-scan" aria-hidden="true" />
+        <div><div className="eyebrow">So today</div><div className="call-title">{plan.title}</div><div className="call-detail">{plan.detail}</div></div>
+        <Zones hot={TONE_HOT[plan.tone]} />
       </section>
     </div>
   );
+}
+
+function FuelView({ data, hr }: Ctx) {
+  const { plan } = useToday(data, hr);
+  const k = ymd(today());
+  const todays = data.activities.filter((a) => dayOf(a) === k);
+  return <Fuel fuel={fuelFor(plan.tone, { gym: todays.some((a) => a.sport === "strength"), longRun: todays.some((a) => a.sport === "run" && a.distanceKm >= 15) })} />;
 }
 
 function LinkRow({ title, sub, onClick }: { title: string; sub: string; onClick: () => void }) {
@@ -756,32 +772,41 @@ function Training({ settings, hr, inRange, rangeAll, pmcRange, data, range, spor
 function RacePredictor({ data, settings, onSelect }: Pick<Ctx, "data" | "settings" | "onSelect">) {
   const u = settings.units;
   const preds = useMemo(() => predictRaces(data.activities), [data.activities]);
+  const recs = useMemo(() => currentRecords(prHistory(data.activities)), [data.activities]);
+  const [i, setI] = useState(0);
   const CONF = { high: "Solid", medium: "Rough", low: "Ballpark" } as const;
+  const REC_KEY: Record<string, string> = { "5k": "5k", "10k": "10k", half: "half", marathon: "marathon" };
   const clock = (sec: number) => {
     const t = Math.round(sec), h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), x = String(t % 60).padStart(2, "0");
     return h ? `${h}:${String(m).padStart(2, "0")}:${x}` : `${m}:${x}`;
   };
+  const p = preds[Math.min(i, preds.length - 1)];
+  const rec = p ? recs.get(REC_KEY[p.key]) : undefined;
   return (
     <section className="card span-12" aria-labelledby="predict-h">
-      <CardHead id="predict-h" title="Race predictor"><span className="hint">from your best runs · last {PREDICT_WINDOW_DAYS} days</span></CardHead>
-      {preds.length === 0 ? (
+      <CardHead id="predict-h" title="Race predictor"><span className="hint">from your best runs, last {PREDICT_WINDOW_DAYS} days</span></CardHead>
+      {!p ? (
         <div className="empty"><p>Run at least 3 km in the last {PREDICT_WINDOW_DAYS} days to get race predictions.</p></div>
       ) : (
-        <div className="predict-grid">
-          {preds.map((p) => (
-            <button key={p.key} className="predict tap" onClick={() => onSelect(p.source)}
-              aria-label={`${p.label}: predicted ${clock(p.seconds)}, from ${p.source.title} on ${fmtDate(p.source.start)}`}>
-              <div className="eyebrow">{p.label}</div>
-              <div className="predict-time">{clock(p.seconds)}</div>
-              <div className="predict-pace">{fmtPace(p.seconds / p.km, u)}</div>
-              <div className="predict-src"><span className={`conf conf-${p.confidence}`}>{CONF[p.confidence]}</span> from {fmtDist(p.source.distanceKm, u)} on {fmtDate(p.source.start, { day: "numeric", month: "short" })}</div>
+        <div className="fx-pred">
+          <div>
+            <SpringPicker id="race" label="Distance" options={preds.map((x, k) => ({ id: String(k), name: x.label }))} value={String(Math.min(i, preds.length - 1))} onChange={(v) => setI(+v)} />
+            <Roll text={clock(p.seconds)} />
+            <div className="fx-pred-meta">
+              <span>Pace <b className="mono">{fmtPace(p.seconds / p.km, u)}</b></span>
+              <span>Per lap <b className="mono">{clock((p.seconds / p.km) * 0.4)}</b></span>
+              {rec && <span>Your record <b className="mono">{fmtRecord(rec, u)}</b></span>}
+            </div>
+            <button className="link-btn small" onClick={() => onSelect(p.source)}>
+              <span className={`conf conf-${p.confidence}`}>{CONF[p.confidence]}</span> from {fmtDist(p.source.distanceKm, u)} on {fmtDate(p.source.start, { day: "numeric", month: "short" })}: open that run
             </button>
-          ))}
+          </div>
+          <LapRunner lapS={(p.seconds / p.km) * 0.4} />
         </div>
       )}
       <div className="note" style={{ marginTop: 12 }}>
         Each recent run is extrapolated with Riegel&apos;s formula and the fastest result counts, so hard efforts move these more than easy days.
-        Predictions from much shorter runs are optimistic, especially for the marathon, which also needs the long-run volume behind it. Tap a card to see the run it came from.
+        Predictions from much shorter runs are optimistic, especially for the marathon, which also needs the long-run volume behind it.
       </div>
     </section>
   );
@@ -1085,7 +1110,9 @@ function ShoesCard({ data, setData, u }: { data: DataSet; setData: React.Dispatc
   const row = (s: (typeof stats)[number]) => {
     const tone = s.pct >= 1 ? "var(--bad, #e5484d)" : s.pct >= 0.8 ? "var(--warning)" : "var(--accent)";
     return (
-      <div key={s.shoe.id} className="shoe">
+      <div key={s.shoe.id} className="shoe fx-shoe">
+        <ShoeArt km={s.km} limit={s.shoe.limitKm} color={s.shoe.color} />
+        <div className="fx-shoe-info">
         <div className="shoe-top">
           <div style={{ minWidth: 0 }}>
             <div className="shoe-name">{s.shoe.name}{gear.defaultShoe === s.shoe.id && !s.shoe.retired && <span className="chip static mini">Default</span>}{s.shoe.retired && <span className="chip static mini">Retired</span>}</div>
@@ -1099,6 +1126,7 @@ function ShoesCard({ data, setData, u }: { data: DataSet; setData: React.Dispatc
           {!s.shoe.retired && gear.defaultShoe !== s.shoe.id && <button className="btn ghost sm" onClick={() => put({ ...gear, defaultShoe: s.shoe.id, shoes: gear.shoes.map((x) => (x.id === s.shoe.id ? { ...x, since: x.since || ymd(new Date()) } : x)) })}>Make default</button>}
           <button className="btn ghost sm" onClick={() => setEdit(s.shoe)}>Edit</button>
           <button className="btn ghost sm" onClick={() => put({ ...gear, shoes: gear.shoes.map((x) => (x.id === s.shoe.id ? { ...x, retired: !x.retired } : x)), defaultShoe: !s.shoe.retired && gear.defaultShoe === s.shoe.id ? undefined : gear.defaultShoe })}>{s.shoe.retired ? "Bring back" : "Retire"}</button>
+        </div>
         </div>
       </div>
     );
@@ -1147,15 +1175,19 @@ function ShoeForm({ shoe, u, isDefault, first, onSave, onCancel, onDelete }: {
   const [limit, setLimit] = useState(String(Math.round((shoe?.limitKm ?? DEFAULT_LIMIT_KM) / k)));
   const [since, setSince] = useState(shoe?.since ?? ymd(new Date()));
   const [def, setDef] = useState(shoe ? isDefault : true);
+  const [color, setColor] = useState(shoe?.color ?? SHOE_COLORS[0]);
   const [sure, setSure] = useState(false);
   const ok = name.trim().length > 0 && +limit > 0 && +startKm >= 0;
   return (
-    <form className="shoe-form" onSubmit={(e) => { e.preventDefault(); if (ok) onSave({ id: shoe?.id ?? newShoeId(), name: name.trim(), startKm: (+startKm || 0) * k, limitKm: +limit * k, since, retired: shoe?.retired }, def); }}>
+    <form className="shoe-form" onSubmit={(e) => { e.preventDefault(); if (ok) onSave({ id: shoe?.id ?? newShoeId(), name: name.trim(), startKm: (+startKm || 0) * k, limitKm: +limit * k, since, retired: shoe?.retired, color }, def); }}>
       <div className="fields">
         <label className="field">Name<input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Pegasus 41" autoFocus /></label>
         <label className="field">Already run ({u})<input type="number" min={0} inputMode="numeric" value={startKm} onChange={(e) => setStartKm(e.target.value)} /></label>
         <label className="field">Retire around ({u})<input type="number" min={1} inputMode="numeric" value={limit} onChange={(e) => setLimit(e.target.value)} /></label>
         <label className="field">Count runs from<input type="date" value={since} onChange={(e) => setSince(e.target.value)} /></label>
+      </div>
+      <div className="field" style={{ marginTop: 12 }}>Colour
+        <div className="swatches" role="radiogroup" aria-label="Shoe colour">{SHOE_COLORS.map((c) => <button type="button" key={c} role="radio" aria-checked={color === c} aria-label={c} className="swatch" style={{ background: c }} onClick={() => setColor(c)} />)}</div>
       </div>
       <label className="check"><input type="checkbox" checked={def} onChange={(e) => setDef(e.target.checked)} /> Default pair: new runs count for these shoes automatically</label>
       <div className="note">{first ? "Tip: set “Count runs from” to the day you started wearing them, and Pulse counts your synced runs since then." : "Runs from the “Count runs from” day onward go to the default pair."}</div>
