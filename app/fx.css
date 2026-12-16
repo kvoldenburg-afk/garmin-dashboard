@@ -2,17 +2,17 @@
 .fx { position: relative; }
 .fx-bg { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
 .fx-grid { position: absolute; inset: -40px; background-image: linear-gradient(var(--border) 1px, transparent 1px), linear-gradient(90deg, var(--border) 1px, transparent 1px); background-size: 40px 40px; opacity: .35; mask-image: radial-gradient(70% 55% at 50% 0%, #000 30%, transparent 75%); -webkit-mask-image: radial-gradient(70% 55% at 50% 0%, #000 30%, transparent 75%); }
-.fx-glow { position: absolute; left: -350px; top: -350px; width: 700px; height: 700px; border-radius: 50%; background: radial-gradient(circle, rgba(237,184,106,.10), transparent 60%); will-change: transform; }
+.fx-glow { position: absolute; left: -350px; top: -350px; width: 700px; height: 700px; border-radius: 50%; background: radial-gradient(circle, rgba(241,185,95,.10), transparent 60%); will-change: transform; }
 .fx > header, .fx > main, .fx > .filters, .fx > .banner { position: relative; z-index: 1; }
 .fx .topbar { z-index: 20; }
 
 .fx .card:not(.call-card) { background: linear-gradient(160deg, rgba(26,28,37,.92), rgba(15,16,21,.92)); border-color: #23262f; overflow: hidden; }
-.fx .card::before { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; background: radial-gradient(380px circle at var(--mx, -400px) var(--my, -400px), rgba(237,184,106,.08), transparent 45%); }
+.fx .card::before { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; background: radial-gradient(380px circle at var(--mx, -400px) var(--my, -400px), rgba(241,185,95,.08), transparent 45%); }
 .fx .card > * { position: relative; }
 .fx .tap.card:not(.call-card):hover { background: linear-gradient(160deg, rgba(30,32,42,.95), rgba(17,18,24,.95)); }
 .link-btn { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; color: var(--accent); font-size: 13px; }
 .link-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
-.mono { font-family: ui-monospace, "JetBrains Mono", SFMono-Regular, Menlo, monospace; letter-spacing: .02em; }
+.mono { font-family: var(--pulse-font-metric); letter-spacing: .01em; }
 
 /* readiness reactor */
 .rx { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 28px; align-items: center; width: 100%; }
@@ -29,8 +29,8 @@
 .rx-legend li:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .rx-legend i { width: 10px; height: 10px; border-radius: 3px; }
 .rx-legend b { font-weight: 500; }
-.rx-legend span { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; white-space: nowrap; }
-.rx-legend .up { color: #6fd3b5; } .rx-legend .down { color: #e8958f; }
+.rx-legend span { font-family: var(--pulse-font-metric); font-size: 12px; white-space: nowrap; }
+.rx-legend .up { color: #70d4b5; } .rx-legend .down { color: #d98983; }
 .fx-verdict { font-family: var(--display); font-size: 24px; line-height: 1.25; letter-spacing: -.015em; margin: 0; max-width: 26ch; }
 
 /* today's call */
@@ -93,7 +93,7 @@
 .sp { display: inline-flex; gap: 2px; padding: 3px; border-radius: 12px; background: var(--surface-1); border: 1px solid var(--border); max-width: 100%; overflow-x: auto; scrollbar-width: none; }
 .sp button { position: relative; border: 0; background: none; padding: 7px 14px; border-radius: 9px; color: var(--text-muted); cursor: pointer; font-size: 13px; white-space: nowrap; }
 .sp button[aria-pressed="true"] { color: var(--on-accent); }
-.sp-ind { position: absolute; inset: 0; border-radius: 9px; background: var(--accent); box-shadow: 0 0 18px rgba(237,184,106,.35); }
+.sp-ind { position: absolute; inset: 0; border-radius: 9px; background: var(--accent); box-shadow: 0 0 18px rgba(241,185,95,.35); }
 .sp-t { position: relative; }
 
 /* predictor */
@@ -137,8 +137,8 @@
 .wc { width: 100%; min-height: 360px; perspective: 1200px; display: flex; }
 .wc-inner { position: relative; flex: 1; transform-style: preserve-3d; }
 .wc-face { all: unset; box-sizing: border-box; position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; border-radius: 22px; padding: 22px; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; gap: 8px; border: 1px solid #23262f; }
-.wc-front { cursor: pointer; background: radial-gradient(120% 90% at 50% 0%, rgba(183,164,245,.25), transparent 60%), linear-gradient(160deg, #1c1830, #101118); }
-.wc-q { font-family: var(--display); font-weight: 700; font-size: 96px; line-height: 1; color: #b7a4f5; text-shadow: 0 0 30px rgba(183,164,245,.6); }
+.wc-front { cursor: pointer; background: radial-gradient(120% 90% at 50% 0%, rgba(112,212,181,.22), transparent 60%), linear-gradient(160deg, #191a22, #0d0e12); }
+.wc-q { font-family: var(--display); font-weight: 700; font-size: 96px; line-height: 1; color: #70d4b5; text-shadow: 0 0 30px rgba(112,212,181,.6); }
 .wc-t { font-family: var(--display); font-weight: 600; font-size: 20px; }
 .wc-back { transform: rotateY(180deg); background: linear-gradient(160deg, #1a1c25, #101118); }
 .wc-name { font-family: var(--display); font-weight: 700; font-size: 22px; letter-spacing: -.02em; }
@@ -198,3 +198,11 @@
 .fu-spot-more { padding: 0 16px 14px 16px; display: grid; gap: 10px; justify-items: start; }
 .fu-scrim { z-index: 200; }
 @media (max-width: 760px) { .fu-spot-head { grid-template-columns: 72px minmax(0, 1fr) auto; } .fu-spot-head svg { width: 72px; height: auto; } }
+
+/* ===== PULSE brand lockup ===== */
+.brand { gap: 10px; }
+.brand-mark { width: auto; height: auto; background: none; border-radius: 0; box-shadow: none; }
+.brand-word { font-family: var(--pulse-font-ui); font-weight: 600; font-size: 18px; letter-spacing: .2em; line-height: 1; }
+.brand-word small { display: block; margin-top: 4px; font-weight: 400; font-size: 10.5px; letter-spacing: .04em; color: var(--text-muted); }
+.fs-tag, .lap-clock, .fx-pred-meta b, .rx-legend span { font-family: var(--pulse-font-metric); }
+@media (max-width: 760px) { .brand-word { font-size: 16px; } .brand-word small { display: none; } }

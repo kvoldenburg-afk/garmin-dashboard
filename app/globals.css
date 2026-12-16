@@ -1,25 +1,26 @@
 :root {
   color-scheme: dark;
-  --bg: #0c0d10;
-  --surface-1: #15161b;
-  --surface-2: #1c1d23;
+  --bg: #0d0e12;
+  --surface-1: #191a22;
+  --surface-2: #20212b;
   --surface-3: #26272e;
   --border: #24252c;
   --grid: #24252c;
-  --text-primary: #f2f0ea;
+  --text-primary: #f0eee9;
   --text-secondary: #cfcdc6;
-  --text-muted: #a4a4ae;
-  --accent: #edb86a;
+  --text-muted: #a3a5b0;
+  --accent: #f1b95f;
   --on-accent: #1c1408;
-  --recovery: #7cc6ee;
-  --good: #6fd3b5;
-  --warning: #edb86a;
-  --serious: #e8958f;
-  --critical: #e8958f;
+  --recovery: #79c4e8;
+  --good: #70d4b5;
+  --warning: #f1b95f;
+  --serious: #d98983;
+  --critical: #d98983;
   --radius: 22px;
   --nav-h: 64px;
-  --display: "Space Grotesk", "Inter", ui-sans-serif, system-ui, sans-serif;
-  font-family: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --display: var(--pulse-font-ui);
+  --metric: var(--pulse-font-metric);
+  font-family: "Sora", "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; background: var(--bg); color: var(--text-primary); }
@@ -100,7 +101,7 @@ main.no-filters { margin-top: 16px; }
 
 /* demo watermark: every card says the numbers aren't real */
 .is-demo .card::after { content: "DEMO"; position: absolute; inset: 0; display: grid; place-items: center; font-size: clamp(36px, 8vw, 88px); font-weight: 800; letter-spacing: .2em; color: rgba(250,178,25,.06); pointer-events: none; transform: rotate(-8deg); overflow: hidden; }
-.is-demo .card { border-color: rgba(237,184,106,.22); }
+.is-demo .card { border-color: rgba(241,185,95,.22); }
 .card .readout { font-size: 12px; color: var(--text-secondary); min-height: 16px; }
 .muted { color: var(--text-muted); }
 .secondary { color: var(--text-secondary); }
@@ -236,7 +237,7 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; font-varian
 .empty { text-align: center; padding: 36px 16px; color: var(--text-secondary); }
 .empty p { margin: 6px 0 16px; color: var(--text-muted); font-size: 14px; }
 
-.banner { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; background: rgba(237,184,106,.08); border: 1px solid rgba(237,184,106,.3); padding: 12px 16px; border-radius: 14px; font-size: 14px; margin-top: 12px; }
+.banner { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; background: rgba(241,185,95,.08); border: 1px solid rgba(241,185,95,.3); padding: 12px 16px; border-radius: 14px; font-size: 14px; margin-top: 12px; }
 
 /* recharts polish */
 .recharts-cartesian-axis-tick-value { fill: var(--text-muted); font-size: 11px; }
@@ -394,7 +395,7 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; font-varian
 .pr-hero-sub { font-size: 14px; opacity: .8; }
 .pr-hero:focus-visible { outline: 2px solid var(--text-primary); outline-offset: 3px; }
 .pr-badge { color: var(--on-accent); background: var(--accent); }
-.pr-banner { background: rgba(237,184,106,.10); border-color: rgba(237,184,106,.35); }
+.pr-banner { background: rgba(241,185,95,.10); border-color: rgba(241,185,95,.35); }
 .rec.wall .gain, .pr-gain { color: var(--accent); }
 @media (max-width: 760px) {
   .ready-card { gap: 16px; }
@@ -433,7 +434,7 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; font-varian
 .predict-pace { color: var(--text-muted); font-size: 13px; margin-top: 2px; }
 .predict-src { color: var(--text-muted); font-size: 12px; margin-top: 10px; }
 .conf { display: inline-block; padding: 1px 7px; border-radius: 999px; font-size: 11px; font-weight: 600; margin-right: 4px; }
-.conf-high { background: rgba(111,211,181,.16); color: #6fd3b5; }
-.conf-medium { background: rgba(237,184,106,.16); color: #edb86a; }
+.conf-high { background: rgba(112,212,181,.16); color: #70d4b5; }
+.conf-medium { background: rgba(241,185,95,.16); color: #f1b95f; }
 .conf-low { background: rgba(164,164,174,.16); color: var(--text-muted); }
 @media (max-width: 720px) { .predict-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .predict-time { font-size: 24px; } }

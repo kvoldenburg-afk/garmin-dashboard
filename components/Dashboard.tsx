@@ -21,6 +21,7 @@ import {
   IconTrend, IconTrophy, IconUp, IconDown, IconUpload, IconX, SportIcon,
 } from "./icons";
 import Modal from "./Modal";
+import { PulseSymbol } from "./PulseSymbol";
 import { Backdrop, CountUp, FormScrub, LapRunner, Reactor, Roll, Spark, SpringPicker, WeekBars, YearRing, Zones, useEntrance, useTilt } from "./fx/widgets";
 import type { FormPoint, WeekDay } from "./fx/widgets";
 import { ShoeArt, SHOE_COLORS } from "./fx/ShoeArt";
@@ -54,8 +55,8 @@ const TAB_FILTERS: Partial<Record<Tab, { range: boolean; sport: boolean }>> = {
   recovery: { range: true, sport: false },
   year: { range: true, sport: true },
 };
-const ZONE_COLORS = ["#5e5d66", "#7cc6ee", "#6fd3b5", "#edb86a", "#e8958f"]; // ordinal, labelled
-const TONE_COLOR: Record<Tone, string> = { push: "#6fd3b5", steady: "#7cc6ee", easy: "#edb86a", rest: "#b7a4f5" };
+const ZONE_COLORS = ["#5e5d66", "#79c4e8", "#70d4b5", "#f1b95f", "#d98983"]; // ordinal, labelled
+const TONE_COLOR: Record<Tone, string> = { push: "#70d4b5", steady: "#79c4e8", easy: "#f1b95f", rest: "#d98983" };
 
 const LS_DATA = "pulse.data.v1";
 const LS_SETTINGS = "pulse.settings.v1";
@@ -201,8 +202,8 @@ export default function Dashboard() {
       <Backdrop />
       <header className="topbar">
         <div className="brand">
-          <div className="brand-mark"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1c1408" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 12h4l3-8 4 16 3-8h4" /></svg></div>
-          <div>Pulse<small>Garmin training dashboard</small></div>
+          <div className="brand-mark"><PulseSymbol size={34} /></div>
+          <div className="brand-word">PULSE<small>Performance, in motion</small></div>
         </div>
         <nav className="tabs" role="tablist" aria-label="Sections">
           {NAV.map((n) => (
@@ -440,8 +441,8 @@ const LOAD_SHADES = [
   { max: Infinity, bg: "#1c5aa6", label: "very hard" },
 ];
 const loadShade = (load: number) => LOAD_SHADES.find((x) => load < x.max)!;
-const readyColor = (score?: number) => (score === undefined ? C.fitness : score >= 75 ? "#6fd3b5" : score >= 55 ? "#7cc6ee" : score >= 35 ? "#edb86a" : "#e8958f");
-const FACTOR_COLOR = (label: string) => (/^Form/.test(label) ? "#edb86a" : /^HRV/.test(label) ? "#7cc6ee" : /^Sleep/.test(label) ? "#b7a4f5" : /^Resting/.test(label) ? "#e8958f" : "#6fd3b5");
+const readyColor = (score?: number) => (score === undefined ? C.fitness : score >= 75 ? "#70d4b5" : score >= 55 ? "#79c4e8" : score >= 35 ? "#f1b95f" : "#d98983");
+const FACTOR_COLOR = (label: string) => (/^Form/.test(label) ? "#f1b95f" : /^HRV/.test(label) ? "#79c4e8" : /^Sleep/.test(label) ? "#d98983" : /^Resting/.test(label) ? "#d98983" : "#70d4b5");
 const TONE_HOT: Record<Tone, number> = { push: 3, steady: 2, easy: 1, rest: 0 };
 
 function TiltCard({ className, children, ...rest }: React.HTMLAttributes<HTMLElement> & { as?: "section" | "button"; onClick?: () => void }) {
@@ -513,10 +514,10 @@ function Today({ data, settings, hr, onSelect, go }: Ctx) {
         </TiltCard>
 
         <button className="span-12 tap vitals" onClick={() => go("recovery")} aria-label="Recovery details">
-          <div className="kpi"><div className="label">HRV</div><div className="value">{t.hrv ? <CountUp value={t.hrv} /> : "–"}<small>ms</small></div><div className="delta">{hrvPart ? `${hrvPart.value} vs baseline` : "overnight"}</div><Spark values={daily.map((d) => d.hrv ?? NaN).filter(Number.isFinite)} color="#7cc6ee" /></div>
-          <div className="kpi"><div className="label">Resting HR</div><div className="value">{t.rhr ? <CountUp value={t.rhr} /> : "–"}<small>bpm</small></div><div className="delta">{rhrPart ? `${rhrPart.value} vs baseline` : "latest"}</div><Spark values={daily.map((d) => d.restingHr ?? NaN).filter(Number.isFinite)} color="#e8958f" /></div>
-          <div className="kpi"><div className="label">Sleep</div><div className="value">{t.sleepS ? fmtDur(t.sleepS, true) : "–"}</div><div className="delta">{t.sleepScore ? `Score ${t.sleepScore}` : "last night"}</div><Spark values={daily.map((d) => (d.sleepS ?? NaN) / 3600).filter(Number.isFinite)} color="#b7a4f5" /></div>
-          <div className="kpi"><div className="label">Fitness</div><div className="value">{last ? <CountUp value={last.ctl} /> : "–"}<small>CTL</small></div><div className="delta accent">{last ? `Form ${last.tsb >= 0 ? "+" : ""}${last.tsb.toFixed(0)}, ${formLabel(last.tsb).split(" – ")[0].toLowerCase()}` : ""}</div><Spark values={points.slice(-21).map((p) => p.ctl)} color="#edb86a" /></div>
+          <div className="kpi"><div className="label">HRV</div><div className="value">{t.hrv ? <CountUp value={t.hrv} /> : "–"}<small>ms</small></div><div className="delta">{hrvPart ? `${hrvPart.value} vs baseline` : "overnight"}</div><Spark values={daily.map((d) => d.hrv ?? NaN).filter(Number.isFinite)} color="#79c4e8" /></div>
+          <div className="kpi"><div className="label">Resting HR</div><div className="value">{t.rhr ? <CountUp value={t.rhr} /> : "–"}<small>bpm</small></div><div className="delta">{rhrPart ? `${rhrPart.value} vs baseline` : "latest"}</div><Spark values={daily.map((d) => d.restingHr ?? NaN).filter(Number.isFinite)} color="#d98983" /></div>
+          <div className="kpi"><div className="label">Sleep</div><div className="value">{t.sleepS ? fmtDur(t.sleepS, true) : "–"}</div><div className="delta">{t.sleepScore ? `Score ${t.sleepScore}` : "last night"}</div><Spark values={daily.map((d) => (d.sleepS ?? NaN) / 3600).filter(Number.isFinite)} color="#d98983" /></div>
+          <div className="kpi"><div className="label">Fitness</div><div className="value">{last ? <CountUp value={last.ctl} /> : "–"}<small>CTL</small></div><div className="delta accent">{last ? `Form ${last.tsb >= 0 ? "+" : ""}${last.tsb.toFixed(0)}, ${formLabel(last.tsb).split(" – ")[0].toLowerCase()}` : ""}</div><Spark values={points.slice(-21).map((p) => p.ctl)} color="#f1b95f" /></div>
         </button>
 
         <section className="card span-8" aria-labelledby="form-h">
@@ -605,11 +606,11 @@ function BodyView(p: Ctx) {
         </button>
         <section className="card span-6" aria-labelledby="bhrv-h">
           <div className="card-head"><h2 id="bhrv-h">Overnight HRV</h2><button className="btn ghost sm" onClick={() => go("recovery")}>Recovery<IconChevron size={14} /></button></div>
-          {recent.some((d) => d.hrv) ? <WellnessLine data={recent} field="hrv" color="#7cc6ee" unit="ms" height={170} /> : <div className="empty"><p>No HRV data yet. Garmin sync adds it.</p></div>}
+          {recent.some((d) => d.hrv) ? <WellnessLine data={recent} field="hrv" color="#79c4e8" unit="ms" height={170} /> : <div className="empty"><p>No HRV data yet. Garmin sync adds it.</p></div>}
         </section>
         <section className="card span-6" aria-labelledby="bsleep-h">
           <div className="card-head"><h2 id="bsleep-h">Sleep · last 14 nights</h2><span className="hint">dashed = 8h</span></div>
-          {recent.some((d) => d.sleepS) ? <WellnessBars data={data.daily.slice(-14)} field="sleepS" color="#7cc6ee" unit="h" transform={(v) => v / 3600} goal={8} digits={1} height={170} /> : <div className="empty"><p>No sleep data yet.</p></div>}
+          {recent.some((d) => d.sleepS) ? <WellnessBars data={data.daily.slice(-14)} field="sleepS" color="#79c4e8" unit="h" transform={(v) => v / 3600} goal={8} digits={1} height={170} /> : <div className="empty"><p>No sleep data yet.</p></div>}
         </section>
         <section className="card span-6" aria-labelledby="bvol-h">
           <div className="card-head">
@@ -679,7 +680,7 @@ function YearView({ settings, data, sport, range, rangeAll, inRange }: Ctx) {
         <div className="card-head"><h2 id="goal-h">{year} goal</h2><span className="hint">{settings.goalSport === "all" ? "All sports" : SPORT_LABEL[settings.goalSport]}</span></div>
         <div className="goal-figs num"><span className="value">{fmtDist(ytd, u, 0)}</span><span className="muted">of {fmtDist(settings.yearlyGoalKm, u, 0)}</span></div>
         <div className="progress" role="progressbar" aria-valuemin={0} aria-valuemax={Math.round(settings.yearlyGoalKm)} aria-valuenow={Math.round(ytd)} aria-label={`${year} goal progress`}>
-          <span style={{ width: `${Math.min(100, (ytd / settings.yearlyGoalKm) * 100)}%`, background: ytd >= expected ? "#6fd3b5" : "var(--accent)" }} />
+          <span style={{ width: `${Math.min(100, (ytd / settings.yearlyGoalKm) * 100)}%`, background: ytd >= expected ? "#70d4b5" : "var(--accent)" }} />
           <i className="pace-mark" style={{ left: `${Math.min(100, (expected / settings.yearlyGoalKm) * 100)}%` }} />
         </div>
         <div className="note" style={{ marginTop: 8 }}><b className="secondary">{ytd >= expected ? "Ahead of schedule" : `${fmtDist(expected - ytd, u, 0)} behind schedule`}</b> · on pace for {fmtDist(projected, u, 0)}. The white marker is where you should be today. Change the goal in Data &amp; settings.</div>

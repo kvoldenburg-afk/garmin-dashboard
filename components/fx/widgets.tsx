@@ -189,8 +189,8 @@ export function FormScrub({ points, marks }: { points: FormPoint[]; marks: { i: 
     <div>
       <div className="fs-read" ref={nums}>
         <div><span>Form</span><b className="num" style={{ color: "var(--accent)" }}>0</b></div>
-        <div><span>Fitness</span><b className="num" style={{ color: "#7cc6ee" }}>0</b></div>
-        <div><span>Fatigue</span><b className="num" style={{ color: "#b7a4f5" }}>0</b></div>
+        <div><span>Fitness</span><b className="num" style={{ color: "#79c4e8" }}>0</b></div>
+        <div><span>Fatigue</span><b className="num" style={{ color: "#d98983" }}>0</b></div>
         <div className="fs-date mono">{p?.label}</div>
       </div>
       <div className="fs" ref={wrap} tabIndex={0} role="slider" aria-label="Day on the fitness curve" aria-valuemin={0} aria-valuemax={points.length - 1} aria-valuenow={i} aria-valuetext={p?.label}
@@ -199,17 +199,17 @@ export function FormScrub({ points, marks }: { points: FormPoint[]; marks: { i: 
         onPointerUp={() => (drag.current = false)}
         onKeyDown={(e) => { const st = 1 / (points.length - 1); if (e.key === "ArrowLeft") toX.current(Math.max(0, pos.current.x - st)); if (e.key === "ArrowRight") toX.current(Math.min(1, pos.current.x + st)); }}>
         <svg ref={svg} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden="true">
-          <defs><linearGradient id="fs-fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#7cc6ee" stopOpacity=".28" /><stop offset="1" stopColor="#7cc6ee" stopOpacity="0" /></linearGradient></defs>
+          <defs><linearGradient id="fs-fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#79c4e8" stopOpacity=".28" /><stop offset="1" stopColor="#79c4e8" stopOpacity="0" /></linearGradient></defs>
           <line x1="0" x2={W} y1={Y(0)} y2={Y(0)} stroke="#2f3342" strokeDasharray="4 6" vectorEffect="non-scaling-stroke" />
-          {points.map((q, k) => q.tsb ? <rect key={k} x={X(k) - 3} width="6" y={q.tsb > 0 ? Y(q.tsb) : Y(0)} height={Math.abs(Y(q.tsb) - Y(0))} rx="2" fill={q.tsb > 0 ? "#edb86a" : "#e8958f"} opacity=".22" /> : null)}
-          {marks.map((m) => <line key={m.i} x1={X(m.i)} x2={X(m.i)} y1="0" y2={H} stroke="#edb86a" strokeOpacity=".45" strokeDasharray="2 4" vectorEffect="non-scaling-stroke" />)}
+          {points.map((q, k) => q.tsb ? <rect key={k} x={X(k) - 3} width="6" y={q.tsb > 0 ? Y(q.tsb) : Y(0)} height={Math.abs(Y(q.tsb) - Y(0))} rx="2" fill={q.tsb > 0 ? "#f1b95f" : "#d98983"} opacity=".22" /> : null)}
+          {marks.map((m) => <line key={m.i} x1={X(m.i)} x2={X(m.i)} y1="0" y2={H} stroke="#f1b95f" strokeOpacity=".45" strokeDasharray="2 4" vectorEffect="non-scaling-stroke" />)}
           <path d={line((q) => q.ctl) + ` L${W} ${H} L0 ${H} Z`} fill="url(#fs-fill)" />
-          <path className="fs-draw" pathLength={1} d={line((q) => q.atl)} fill="none" stroke="#b7a4f5" strokeWidth="2" vectorEffect="non-scaling-stroke" />
-          <path className="fs-draw" pathLength={1} d={line((q) => q.ctl)} fill="none" stroke="#7cc6ee" strokeWidth="3" vectorEffect="non-scaling-stroke" style={{ filter: "drop-shadow(0 0 6px rgba(124,198,238,.6))" }} />
+          <path className="fs-draw" pathLength={1} d={line((q) => q.atl)} fill="none" stroke="#d98983" strokeWidth="2" vectorEffect="non-scaling-stroke" />
+          <path className="fs-draw" pathLength={1} d={line((q) => q.ctl)} fill="none" stroke="#79c4e8" strokeWidth="3" vectorEffect="non-scaling-stroke" style={{ filter: "drop-shadow(0 0 6px rgba(121,196,232,.6))" }} />
         </svg>
         <div className="fs-handle"><span className="fs-tag mono">{p?.label}{marks.some((m) => m.i === i) ? `, ${marks.find((m) => m.i === i)!.label}` : ""}</span></div>
-        <i className="fs-knob" style={{ top: "var(--cy)", background: "#7cc6ee", boxShadow: "0 0 12px #7cc6ee" }} />
-        <i className="fs-knob" style={{ top: "var(--ay)", background: "#b7a4f5", boxShadow: "0 0 12px #b7a4f5" }} />
+        <i className="fs-knob" style={{ top: "var(--cy)", background: "#79c4e8", boxShadow: "0 0 12px #79c4e8" }} />
+        <i className="fs-knob" style={{ top: "var(--ay)", background: "#d98983", boxShadow: "0 0 12px #d98983" }} />
       </div>
       <div className="fs-axis"><span>{points[0]?.label}</span>{marks[0] && <span style={{ color: "var(--accent)" }}>{marks[marks.length - 1].label}</span>}<span>{points[points.length - 1]?.label}</span></div>
     </div>
@@ -279,7 +279,7 @@ export function YearRing({ done, goal, label }: { done: number; goal: number; la
   }, [pct]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="yr">
-      <svg viewBox="0 0 190 190" aria-hidden="true"><circle cx="95" cy="95" r="80" fill="none" stroke="#1c1f29" strokeWidth="10" /><circle ref={ref} cx="95" cy="95" r="80" fill="none" stroke="var(--accent)" strokeWidth="10" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={C} transform="rotate(-90 95 95)" style={{ filter: "drop-shadow(0 0 8px rgba(237,184,106,.45))" }} /></svg>
+      <svg viewBox="0 0 190 190" aria-hidden="true"><circle cx="95" cy="95" r="80" fill="none" stroke="#1c1f29" strokeWidth="10" /><circle ref={ref} cx="95" cy="95" r="80" fill="none" stroke="var(--accent)" strokeWidth="10" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={C} transform="rotate(-90 95 95)" style={{ filter: "drop-shadow(0 0 8px rgba(241,185,95,.45))" }} /></svg>
       <div className="yr-c"><div><div className="yr-km"><CountUp value={done} format={(v) => Math.round(v).toLocaleString("en-GB")} /></div><div className="muted small">{label}</div></div></div>
     </div>
   );
@@ -332,8 +332,8 @@ export function LapRunner({ lapS }: { lapS: number }) {
       <svg viewBox="0 0 400 230" aria-hidden="true">
         <rect x="20" y="20" width="360" height="190" rx="95" fill="none" stroke="#232633" strokeWidth="26" />
         <rect x="20" y="20" width="360" height="190" rx="95" fill="none" stroke="#2f3342" strokeWidth="1" strokeDasharray="4 6" />
-        <rect ref={trail} x="20" y="20" width="360" height="190" rx="95" fill="none" stroke="#edb86a" strokeWidth="4" strokeLinecap="round" pathLength={1000} strokeDasharray="0 1000" />
-        <circle ref={dot} r="9" fill="#edb86a" style={{ filter: "drop-shadow(0 0 8px #edb86a)" }} />
+        <rect ref={trail} x="20" y="20" width="360" height="190" rx="95" fill="none" stroke="#f1b95f" strokeWidth="4" strokeLinecap="round" pathLength={1000} strokeDasharray="0 1000" />
+        <circle ref={dot} r="9" fill="#f1b95f" style={{ filter: "drop-shadow(0 0 8px #f1b95f)" }} />
       </svg>
     </div>
   );

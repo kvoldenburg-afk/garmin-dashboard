@@ -13,17 +13,17 @@ import {
 } from "@/lib/metrics";
 
 const GRID = "#24252c";
-const AXIS = { stroke: "transparent", tickLine: false, tick: { fill: "#a4a4ae", fontSize: 11 } } as const;
+const AXIS = { stroke: "transparent", tickLine: false, tick: { fill: "#a3a5b0", fontSize: 11 } } as const;
 export const C = {
-  fitness: "#7cc6ee", // recovery blue — slot 1
-  fatigue: "#b7a4f5", // lavender
+  fitness: "#79c4e8", // recovery blue — slot 1
+  fatigue: "#d98983", // lavender
   form: "#8d8c86",
-  aqua: "#6fd3b5",
-  yellow: "#edb86a",
-  violet: "#b7a4f5",
-  orange: "#e8958f",
+  aqua: "#70d4b5",
+  yellow: "#f1b95f",
+  violet: "#d98983",
+  orange: "#d98983",
 };
-const YEAR_COLORS = ["#5e5d66", "#b7a4f5", "#7cc6ee", "#edb86a"]; // oldest → current (current = strongest)
+const YEAR_COLORS = ["#5e5d66", "#d98983", "#79c4e8", "#f1b95f"]; // oldest → current (current = strongest)
 
 function useWidth<T extends HTMLElement>() {
   const ref = useRef<T>(null);

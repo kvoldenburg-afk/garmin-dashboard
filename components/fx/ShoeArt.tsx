@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { gsap } from "gsap";
 import { reduced } from "./widgets";
 
-export const SHOE_COLORS = ["#edb86a", "#7cc6ee", "#e8958f", "#6fd3b5", "#b7a4f5", "#f2f0ea", "#2b2d36", "#ff6b3d"];
+export const SHOE_COLORS = ["#f1b95f", "#79c4e8", "#d98983", "#70d4b5", "#d98983", "#f0eee9", "#2b2d36", "#ff6b3d"];
 
 /** A drawn running shoe that wears with its kilometres: tread fades where you strike,
  *  the midsole compresses and creases, the upper dulls and the toe scuffs. */
@@ -62,7 +62,7 @@ export function ShoeArt({ km, limit, color = SHOE_COLORS[0], width = 260 }: { km
         <path d="M150 82 C170 74 196 70 230 76" stroke="#fff" strokeOpacity=".2" strokeWidth="5" fill="none" strokeLinecap="round" />
         {/* laces and eyelets */}
         {Array.from({ length: 6 }, (_, i) => { const x = 92 + i * 10.5, y = 38 + i * 3.4; return (
-          <g key={i}><circle cx={x} cy={y + 6} r="1.6" fill="#1f2028" opacity=".7" /><path d={`M${x - 3} ${y + 1} l9 6`} stroke="#f2f0ea" strokeWidth="2.2" strokeLinecap="round" /></g>
+          <g key={i}><circle cx={x} cy={y + 6} r="1.6" fill="#1f2028" opacity=".7" /><path d={`M${x - 3} ${y + 1} l9 6`} stroke="#f0eee9" strokeWidth="2.2" strokeLinecap="round" /></g>
         ); })}
         {/* toe scuff */}
         {w > 0.55 && <path d="M226 72 q10 4 13 11" stroke="#2a2b33" strokeOpacity={Math.min(0.8, (w - 0.55) * 2)} strokeWidth="4" strokeLinecap="round" fill="none" />}

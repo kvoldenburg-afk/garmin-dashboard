@@ -1,0 +1,12 @@
+:root {
+  --pulse-obsidian: #0D0E12;
+  --pulse-graphite: #191A22;
+  --pulse-warm-white: #F0EEE9;
+  --pulse-mint: #70D4B5;
+  --pulse-amber: #F1B95F;
+  --pulse-ice-blue: #79C4E8;
+  --pulse-coral: #D98983;
+  --pulse-muted-silver: #A3A5B0;
+  --pulse-font-ui: "Sora", "Inter", Arial, sans-serif;
+  --pulse-font-metric: "IBM Plex Mono", "JetBrains Mono", monospace;
+}

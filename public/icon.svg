@@ -1,1 +1,23 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3987e5"/><stop offset="1" stop-color="#199e70"/></linearGradient></defs><rect width="512" height="512" rx="112" fill="#0c0d0f"/><rect x="40" y="40" width="432" height="432" rx="92" fill="url(#g)"/><path d="M96 280h80l40-96 64 176 44-120 24 40h68" fill="none" stroke="#fff" stroke-width="34" stroke-linecap="round" stroke-linejoin="round"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 160 160" role="img" aria-labelledby="title desc">
+<title id="title">PULSE brand mark</title>
+<desc id="desc">A geometric forward-moving P symbol and PULSE wordmark.</desc>
+
+
+<rect x="4" y="4" width="152" height="152" rx="38" fill="#191A22" stroke="#343743" stroke-width="2"/>
+<g transform="translate(17,18) scale(1.12)">
+
+<defs>
+  <linearGradient id="pulseGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+    <stop offset="0%" stop-color="#35DDB6"/>
+    <stop offset="58%" stop-color="#65CDB5"/>
+    <stop offset="100%" stop-color="#F1B95F"/>
+  </linearGradient>
+</defs>
+<g fill="url(#pulseGradient)">
+  <path d="M12 72 L36 32 Q40 25 49 25 H91 Q111 25 111 45 Q111 65 91 65 H58 L43 81 H21 L43 56 H88 Q94 56 94 46 Q94 36 88 36 H51 Q47 36 44 41 L27 72 Z"/>
+  <path d="M55 70 H88 Q108 70 108 88 Q108 106 88 106 H61 L47 120 H25 L52 93 H85 Q92 93 92 87 Q92 81 85 81 H45 Z" opacity=".96"/>
+</g>
+
+</g>
+
+</svg>

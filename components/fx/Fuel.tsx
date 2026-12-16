@@ -23,7 +23,7 @@ function Timer({ minutes }: { minutes: number }) {
     <div className="ft">
       <svg viewBox="0 0 100 100" width="104" height="104" aria-hidden="true">
         <circle cx="50" cy="50" r="44" fill="none" stroke="#1c1f29" strokeWidth="7" />
-        <circle cx="50" cy="50" r="44" fill="none" stroke="var(--accent)" strokeWidth="7" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={C * (1 - pct)} transform="rotate(-90 50 50)" style={{ transition: "stroke-dashoffset 1s linear", filter: "drop-shadow(0 0 6px rgba(237,184,106,.5))" }} />
+        <circle cx="50" cy="50" r="44" fill="none" stroke="var(--accent)" strokeWidth="7" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={C * (1 - pct)} transform="rotate(-90 50 50)" style={{ transition: "stroke-dashoffset 1s linear", filter: "drop-shadow(0 0 6px rgba(241,185,95,.5))" }} />
       </svg>
       <div className="ft-c num" role="timer" aria-live="off">{Math.floor(left / 60)}:{String(left % 60).padStart(2, "0")}</div>
       <div className="ft-b">
