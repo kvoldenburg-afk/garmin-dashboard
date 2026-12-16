@@ -29,18 +29,21 @@ import { Fuel } from "./fx/Fuel";
 import { fuelFor } from "@/lib/fuel";
 
 /** Main sections (bottom bar) plus the detail screens one tap below them. */
-type MainTab = "today" | "journal" | "body" | "fuel" | "records";
-type Tab = MainTab | "readiness" | "load" | "recovery" | "year" | "allrecords" | "gear";
+type MainTab = "today" | "journal" | "body" | "fuel";
+type Tab = MainTab | "records" | "readiness" | "load" | "recovery" | "year" | "allrecords" | "gear";
 const TABS: Tab[] = ["today", "journal", "body", "fuel", "records", "readiness", "load", "recovery", "year", "allrecords", "gear"];
 /** Which main section a screen belongs to (for the highlighted tab and the back link). */
 const PARENT: Record<Tab, MainTab> = {
-  today: "today", journal: "journal", body: "body", fuel: "fuel", records: "records",
-  readiness: "today", load: "body", recovery: "body", year: "body", allrecords: "records", gear: "records",
+  today: "today", journal: "journal", body: "body", fuel: "fuel", records: "journal",
+  readiness: "today", load: "body", recovery: "body", year: "body", allrecords: "journal", gear: "journal",
 };
 const TAB_TITLE: Record<Tab, string> = {
   today: "Today", journal: "Journal", body: "Body", fuel: "Fuel", records: "Records", readiness: "Readiness", load: "Training load",
   recovery: "Recovery", year: "Year", allrecords: "All records", gear: "Shoes",
 };
+/** One level up from a detail screen (Records sits under Journal; its own pages under Records). */
+const BACK: Partial<Record<Tab, Tab>> = { allrecords: "records", gear: "records" };
+const up = (t: Tab): Tab => BACK[t] ?? PARENT[t];
 /** Old links (#training, #activities, #health) still open the right place. */
 const LEGACY_TAB: Record<string, Tab> = { overview: "today", training: "load", activities: "journal", health: "recovery" };
 type Range = "30d" | "90d" | "6m" | "1y" | "all";
@@ -262,7 +265,7 @@ export default function Dashboard() {
       <main id="panel" role="tabpanel" aria-labelledby={`tab-${PARENT[tab]}`} className={filters ? "" : "no-filters"}>
         {tab !== PARENT[tab] && (
           <div className="subhead">
-            <button className="back" onClick={() => go(PARENT[tab])}><IconBack size={18} />{TAB_TITLE[PARENT[tab]]}</button>
+            <button className="back" onClick={() => go(up(tab))}><IconBack size={18} />{TAB_TITLE[up(tab)]}</button>
             <h1>{TAB_TITLE[tab]}</h1>
           </div>
         )}
@@ -301,7 +304,6 @@ const NAV: { id: MainTab; label: string; short: string; icon: React.ReactNode }[
   { id: "journal", label: "Journal", short: "Journal", icon: <IconList size={20} /> },
   { id: "body", label: "Body", short: "Body", icon: <IconTrend size={20} /> },
   { id: "fuel", label: "Fuel", short: "Fuel", icon: <IconFlame size={20} /> },
-  { id: "records", label: "Records", short: "Records", icon: <IconTrophy size={20} /> },
 ];
 
 /* ----------------------------- Sync status ----------------------------- */
@@ -632,15 +634,30 @@ function BodyView(p: Ctx) {
   );
 }
 
+function RecordsButton({ data, u, onOpen }: { data: DataSet; u: Settings["units"]; onOpen: () => void }) {
+  const events = useMemo(() => prHistory(data.activities), [data.activities]);
+  const last = events[events.length - 1];
+  return (
+    <button className="records-btn" onClick={onOpen} aria-label={`Records${last ? `, latest: ${last.label} ${fmtRecord(last, u)}` : ""}`}>
+      <span className="records-ic"><IconTrophy size={18} /></span>
+      <span><b>Records</b>{last && <small>Latest: {last.label} {fmtRecord(last, u)}</small>}</span>
+      <IconChevron size={16} />
+    </button>
+  );
+}
+
 function Journal(p: Ctx) {
   const [cal, setCal] = useState(false);
   return (
     <div className="stack">
       <div className="greet row-between">
         <div><h1>Journal</h1><div className="muted">{fmtInt(p.data.activities.length)} activities</div></div>
+        <div className="journal-actions">
+        <RecordsButton data={p.data} u={p.settings.units} onOpen={() => p.go("records")} />
         <div className="seg" role="group" aria-label="View">
           <button aria-pressed={!cal} onClick={() => setCal(false)}>List</button>
           <button aria-pressed={cal} onClick={() => setCal(true)}>Calendar</button>
+        </div>
         </div>
       </div>
       {cal ? (
@@ -707,7 +724,7 @@ function YearView({ settings, data, sport, range, rangeAll, inRange }: Ctx) {
 function RecordsHome({ data, settings, onSelect, go }: Ctx) {
   return (
     <div className="stack">
-      <div className="greet"><h1>Records</h1><div className="muted">{prHistory(data.activities).length} records set</div></div>
+      <div className="muted" style={{ marginTop: -8 }}>{prHistory(data.activities).length} records set</div>
       <div className="grid">
         <RecordsWall data={data} u={settings.units} onSelect={onSelect} part="wall" />
         <RacePredictor data={data} settings={settings} onSelect={onSelect} />
