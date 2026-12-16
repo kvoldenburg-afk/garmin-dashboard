@@ -87,15 +87,36 @@ export const RECIPES: Recipe[] = [
   },
 ];
 
-export interface Wildcard { id: string; name: string; why: string; art: Art }
+export type Wildcard = Recipe;
 export const WILDCARDS: Wildcard[] = [
-  { id: "sardines", name: "Sardines on sourdough", why: "Omega-3, calcium from the bones and protein, on a toast you can make in 4 minutes.", art: { base: "toast", parts: ["fish", "tomato", "herbs"] } },
-  { id: "cottage-pancakes", name: "Cottage-cheese pancakes", why: "Pancakes that are mostly protein: blend cottage cheese, eggs and oats.", art: { base: "plate", parts: ["pancakes", "berries", "yoghurt"], sauce: "#a8526b" } },
-  { id: "shakshuka", name: "Shakshuka", why: "Eggs poached in peppers and tomato: protein, iron and a lot of vegetables in one pan.", art: { base: "pan", parts: ["tomato", "pepper", "egg", "herbs"], steam: true } },
-  { id: "lentil-stew", name: "Spanish lentil stew", why: "Lentejas: iron, fibre and slow carbs, the way Spanish grandmothers fuel a week.", art: { base: "pot", parts: ["lentils", "carrot", "potato", "herbs"], steam: true } },
-  { id: "choc-ricotta", name: "Dark chocolate, ricotta and berries", why: "A dessert with protein and antioxidants that still feels like a treat.", art: { base: "plate", parts: ["yoghurt", "berries", "chocolate"] } },
-  { id: "acai", name: "Açaí bowl with granola", why: "Fast carbs and antioxidants: a good snack after a morning run.", art: { base: "bowl", parts: ["acai", "banana", "berries", "oats"] } },
-  { id: "falafel-plate", name: "Falafel, hummus and tabbouleh", why: "Chickpeas twice over: plant protein and carbs with lots of herbs.", art: { base: "plate", parts: ["hummus", "falafel", "tomato", "herbs", "cucumber"], sauce: "#e8dcc0" } },
+  { id: "sardines", name: "Sardines on sourdough", minutes: 6, for: ["easy"], art: { base: "toast", parts: ["fish", "tomato", "herbs"] }, kcal: 450, carbs: 40, protein: 28,
+    why: "Omega-3, calcium from the bones and protein, on a toast you can make in minutes.",
+    ingredients: ["1 tin sardines in olive oil", "2 slices sourdough", "1 tomato", "Lemon, chilli flakes, parsley"],
+    steps: ["Toast the sourdough.", "Rub with the cut tomato.", "Lay on the sardines, squeeze lemon, add chilli and parsley."] },
+  { id: "cottage-pancakes", name: "Cottage-cheese pancakes", minutes: 15, for: ["gym"], art: { base: "plate", parts: ["pancakes", "berries", "yoghurt"], sauce: "#a8526b" }, kcal: 480, carbs: 45, protein: 35,
+    why: "Pancakes that are mostly protein: blend cottage cheese, eggs and oats.",
+    ingredients: ["200 g cottage cheese", "2 eggs", "50 g oats", "Berries and yoghurt to top"],
+    steps: ["Blend cottage cheese, eggs and oats until smooth.", "Cook small pancakes 2 min a side in a lightly oiled pan.", "Stack, top with yoghurt and berries."] },
+  { id: "shakshuka", name: "Shakshuka", minutes: 20, for: ["easy", "rest"], art: { base: "pan", parts: ["tomato", "pepper", "egg", "herbs"], steam: true }, kcal: 420, carbs: 25, protein: 24,
+    why: "Eggs poached in peppers and tomato: protein, iron and a lot of vegetables in one pan.",
+    ingredients: ["1 tin chopped tomatoes", "1 pepper, 1 onion", "3 eggs", "Cumin, paprika, garlic", "Bread to dip"],
+    steps: ["Soften onion and pepper 5 min with the spices.", "Add tomatoes, simmer 5 min.", "Make wells, crack in the eggs, cover 6–7 min.", "Herbs on top, bread on the side."] },
+  { id: "lentil-stew", name: "Spanish lentil stew", minutes: 20, for: ["rest", "long"], art: { base: "pot", parts: ["lentils", "carrot", "potato", "herbs"], steam: true }, kcal: 520, carbs: 70, protein: 28,
+    why: "Lentejas: iron, fibre and slow carbs, the way Spanish grandmothers fuel a week.",
+    ingredients: ["1 jar cooked lentils (400 g)", "1 carrot, 1 potato, 1 onion", "Smoked paprika, garlic, bay leaf", "Optional: a little chorizo"],
+    steps: ["Fry onion, garlic and chorizo 3 min.", "Add diced carrot and potato, paprika, bay and water; simmer 12 min.", "Stir in the lentils, heat through 3 min."] },
+  { id: "choc-ricotta", name: "Dark chocolate, ricotta and berries", minutes: 3, for: ["rest"], art: { base: "plate", parts: ["yoghurt", "berries", "chocolate"] }, kcal: 380, carbs: 30, protein: 16,
+    why: "A dessert with protein and antioxidants that still feels like a treat.",
+    ingredients: ["150 g ricotta", "Handful of berries", "2 squares dark chocolate (70%+)", "Drizzle of honey"],
+    steps: ["Spoon the ricotta into a bowl.", "Add berries and shaved chocolate.", "Finish with honey."] },
+  { id: "acai", name: "Açaí bowl with granola", minutes: 5, for: ["quality", "long"], art: { base: "bowl", parts: ["acai", "banana", "berries", "oats"] }, kcal: 450, carbs: 75, protein: 10,
+    why: "Fast carbs and antioxidants: a good snack after a morning run.",
+    ingredients: ["1 frozen açaí pack", "1 frozen banana", "Splash of milk", "Granola and berries"],
+    steps: ["Blend açaí, banana and milk until thick.", "Pour into a bowl.", "Top with granola and berries."] },
+  { id: "falafel-plate", name: "Falafel, hummus and tabbouleh", minutes: 15, for: ["easy", "gym"], art: { base: "plate", parts: ["hummus", "falafel", "tomato", "herbs", "cucumber"], sauce: "#e8dcc0" }, kcal: 620, carbs: 60, protein: 24,
+    why: "Chickpeas twice over: plant protein and carbs with lots of herbs.",
+    ingredients: ["8 ready-made falafel", "Hummus", "Bulgur or couscous", "Parsley, mint, tomato, cucumber, lemon"],
+    steps: ["Bake or air-fry the falafel 10 min.", "Pour boiling water over the couscous, cover 5 min.", "Toss with chopped herbs, tomato, cucumber and lemon.", "Plate with hummus."] },
 ];
 
 export type City = "madrid" | "berlin" | "paris" | "london";

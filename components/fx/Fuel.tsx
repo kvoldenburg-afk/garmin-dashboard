@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { gsap } from "gsap";
 import { AnimatePresence, motion } from "motion/react";
 import { CITIES, dayIndex, FUEL_FOR_LABEL, mapsUrl, pickRecipe, RECIPES, SPOTS, WILDCARDS } from "@/lib/fuel";
@@ -62,30 +63,59 @@ function RecipeSheet({ r, onClose }: { r: Recipe; onClose: () => void }) {
   );
 }
 
-/* ---------------- wildcard: a card that flips ---------------- */
-function Wildcard() {
+/* ---------------- wildcard: a card that flips, then opens its recipe ---------------- */
+function Wildcard({ onRecipe }: { onRecipe: (r: Recipe) => void }) {
   const card = WILDCARDS[dayIndex() % WILDCARDS.length];
-  const ref = useRef<HTMLButtonElement>(null);
+  const ref = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
-  const flip = () => {
-    const v = !open; setOpen(v);
+  const flip = (v: boolean) => {
+    setOpen(v);
     if (ref.current) gsap.to(ref.current.querySelector(".wc-inner"), { rotationY: v ? 180 : 0, duration: reduced() ? 0 : 0.9, ease: "expo.inOut" });
   };
   return (
-    <button ref={ref} className="wc" onClick={flip} aria-pressed={open} aria-label={open ? `${card.name}: ${card.why}` : "Reveal today's wildcard"}>
+    <div ref={ref} className="wc">
       <div className="wc-inner">
-        <div className="wc-face wc-front">
+        <button className="wc-face wc-front" onClick={() => flip(true)} aria-hidden={open} tabIndex={open ? -1 : 0} aria-label="Reveal today's wildcard">
           <div className="wc-q" aria-hidden="true">?</div>
           <div className="wc-t">Today&apos;s wildcard</div>
           <div className="muted small">Something you wouldn&apos;t expect. Tap to reveal.</div>
-        </div>
-        <div className="wc-face wc-back">
-          {open && <FoodArt art={card.art} size={170} />}
+        </button>
+        <div className="wc-face wc-back" aria-hidden={!open}>
+          {open && <FoodArt art={card.art} size={160} />}
           <div className="wc-name">{card.name}</div>
           <div className="wc-why">{card.why}</div>
+          <div className="wc-acts">
+            <button className="btn primary sm" onClick={() => onRecipe(card)} tabIndex={open ? 0 : -1}>See the recipe, {card.minutes} min</button>
+            <button className="btn ghost sm" onClick={() => flip(false)} tabIndex={open ? 0 : -1}>Flip back</button>
+          </div>
         </div>
       </div>
-    </button>
+    </div>
+  );
+}
+
+/* ---------------- a restaurant: opens in place, the map is a choice ---------------- */
+function SpotRow({ s, open, onToggle }: { s: (typeof SPOTS)[City][number]; open: boolean; onToggle: () => void }) {
+  return (
+    <motion.div layout className={`fu-spot ${open ? "open" : ""}`} transition={{ type: "spring", stiffness: 380, damping: 34 }}>
+      <button className="fu-spot-head" onClick={onToggle} aria-expanded={open}>
+        <FoodArt art={s.art} size={open ? 130 : 96} animate={open} />
+        <div className="fu-spot-t">
+          <div className="fu-spot-n">{s.name}</div>
+          <div className="muted small">{s.kind}, {s.area}</div>
+          <div className="fu-spot-try"><span className="muted">Try:</span> {s.try}</div>
+        </div>
+        <span className="fu-chev" aria-hidden="true">{open ? "−" : "+"}</span>
+      </button>
+      <AnimatePresence initial={false}>
+        {open && (
+          <motion.div className="fu-spot-more" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }} transition={{ duration: 0.25 }}>
+            <p className="small secondary">{s.why}</p>
+            <a className="btn primary sm" href={mapsUrl(s.query)} target="_blank" rel="noreferrer">Open in Google Maps ↗</a>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </motion.div>
   );
 }
 
@@ -93,6 +123,7 @@ function Wildcard() {
 export function Fuel({ fuel }: { fuel: FuelFor }) {
   const [open, setOpen] = useState<Recipe | null>(null);
   const [city, setCity] = useState<City>("madrid");
+  const [spot, setSpot] = useState<string | null>(null);
   const tonight = useMemo(() => pickRecipe(fuel, dayIndex()), [fuel]);
   const rail = useRef<HTMLDivElement>(null);
   const others = RECIPES.filter((r) => r.id !== tonight.id);
@@ -131,26 +162,17 @@ export function Fuel({ fuel }: { fuel: FuelFor }) {
       </section>
 
       <div className="grid">
-        <div className="span-4 fu-wc-wrap"><Wildcard /></div>
+        <div className="span-4 fu-wc-wrap"><Wildcard onRecipe={setOpen} /></div>
         <section className="card span-8" aria-labelledby="fu-spots">
           <div className="card-head">
             <h2 id="fu-spots">Where to eat well</h2>
-            <SpringPicker id="city" label="City" options={CITIES} value={city} onChange={setCity} />
+            <SpringPicker id="city" label="City" options={CITIES} value={city} onChange={(c) => { setCity(c); setSpot(null); }} />
           </div>
           <AnimatePresence mode="wait">
             <motion.ul key={city} className="fu-spots" initial="h" animate="s" exit="x" variants={{ h: {}, s: { transition: { staggerChildren: 0.06 } }, x: { opacity: 0, transition: { duration: 0.15 } } }}>
               {SPOTS[city].map((s) => (
                 <motion.li key={s.name} variants={{ h: { opacity: 0, y: 16 }, s: { opacity: 1, y: 0, transition: { type: "spring", stiffness: 320, damping: 28 } } }}>
-                  <a className="fu-spot" href={mapsUrl(s.query)} target="_blank" rel="noreferrer">
-                    <FoodArt art={s.art} size={96} animate={false} />
-                    <div className="fu-spot-t">
-                      <div className="fu-spot-n">{s.name}</div>
-                      <div className="muted small">{s.kind}, {s.area}</div>
-                      <div className="fu-spot-try"><span className="muted">Try:</span> {s.try}</div>
-                      <div className="small secondary">{s.why}</div>
-                    </div>
-                    <span className="fu-map" aria-hidden="true">Map ↗</span>
-                  </a>
+                  <SpotRow s={s} open={spot === s.name} onToggle={() => setSpot(spot === s.name ? null : s.name)} />
                 </motion.li>
               ))}
             </motion.ul>
@@ -159,7 +181,7 @@ export function Fuel({ fuel }: { fuel: FuelFor }) {
         </section>
       </div>
 
-      <AnimatePresence>{open && <RecipeSheet r={open} onClose={() => setOpen(null)} />}</AnimatePresence>
+      {typeof document !== "undefined" && createPortal(<AnimatePresence>{open && <RecipeSheet r={open} onClose={() => setOpen(null)} />}</AnimatePresence>, document.body)}
     </div>
   );
 }
