@@ -6,8 +6,8 @@ export default function manifest(): MetadataRoute.Manifest {
     short_name: "Pulse",
     start_url: "/",
     display: "standalone",
-    background_color: "#0c0d0f",
-    theme_color: "#0c0d0f",
+    background_color: "#f0ebe3",
+    theme_color: "#f0ebe3",
     icons: [{ src: "/icon.svg", sizes: "any", type: "image/svg+xml", purpose: "any" }],
   };
 }

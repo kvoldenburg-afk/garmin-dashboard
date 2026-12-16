@@ -1,5 +1,6 @@
 "use client";
 import { predictRaces, PREDICT_WINDOW_DAYS } from "@/lib/predict";
+import { TrackFigure } from "./TrackFigure";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Activity, DailyWellness, DataSet, Gear, HrSample, Muscle, Settings, Shoe, Sport } from "@/lib/types";
 import { currentRecords, prHistory, prLabels, RUN_BANDS, runVolumeRecords } from "@/lib/records";
@@ -49,8 +50,7 @@ const TAB_FILTERS: Partial<Record<Tab, { range: boolean; sport: boolean }>> = {
   recovery: { range: true, sport: false },
   year: { range: true, sport: true },
 };
-const ZONE_COLORS = ["#5e5d66", "#7cc6ee", "#6fd3b5", "#edb86a", "#e8958f"]; // ordinal, labelled
-const TONE_COLOR: Record<Tone, string> = { push: "#6fd3b5", steady: "#7cc6ee", easy: "#edb86a", rest: "#b7a4f5" };
+const ZONE_COLORS = ["var(--zone-1)", "var(--zone-2)", "var(--zone-3)", "var(--zone-4)", "var(--zone-5)"]; // ordinal, labelled
 
 const LS_DATA = "pulse.data.v1";
 const LS_SETTINGS = "pulse.settings.v1";
@@ -195,7 +195,7 @@ export default function Dashboard() {
     <div className={`shell ${data.source === "demo" ? "is-demo" : ""}`}>
       <header className="topbar">
         <div className="brand">
-          <div className="brand-mark"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1c1408" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 12h4l3-8 4 16 3-8h4" /></svg></div>
+          <div className="brand-mark"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 12h4l3-8 4 16 3-8h4" /></svg></div>
           <div>Pulse<small>Garmin training dashboard</small></div>
         </div>
         <nav className="tabs" role="tablist" aria-label="Sections">
@@ -217,7 +217,7 @@ export default function Dashboard() {
             <input className="search" style={{ minWidth: 180 }} type="password" placeholder="Sync password" aria-label="Sync password" value={bannerPw} onChange={(e) => setBannerPw(e.target.value)} autoComplete="current-password" />
             <button className="btn primary" disabled={!bannerPw || sync.state === "running"}><IconSync size={16} />{sync.state === "running" ? "Syncing…" : "Load my data"}</button>
           </span>
-          {sync.state === "error" && <span role="alert" style={{ width: "100%", color: "#ff8c8c", fontSize: 13 }}>{sync.error}</span>}
+          {sync.state === "error" && <span role="alert" className="banner-err">{sync.error}</span>}
         </form>
       ) : (
         <div className="banner">
@@ -241,7 +241,7 @@ export default function Dashboard() {
               </div>
               <label className="sport-select show-sm">
                 <span className="sr-only">Sport</span>
-                <i className="dot" style={{ background: sport === "all" ? "var(--text-muted)" : SPORT_COLOR[sport] }} />
+                <i className="dot" style={{ background: sport === "all" ? "var(--color-muted)" : SPORT_COLOR[sport] }} />
                 <select value={sport} onChange={(e) => setSport(e.target.value as Sport | "all")}>
                   <option value="all">All sports</option>
                   {presentSports.map((s) => <option key={s} value={s}>{SPORT_LABEL[s]}</option>)}
@@ -309,16 +309,16 @@ function SyncChip({ data, sync, onRetry, onOpen }: { data: DataSet; sync: SyncSt
     );
   }
   if (data.source === "demo") {
-    return <button className="source-pill" onClick={onOpen} aria-label="Showing demo data. Open data sources"><i className="dot" style={{ background: "#c98500" }} /><span className="pill-text">Demo data</span></button>;
+    return <button className="source-pill" onClick={onOpen} aria-label="Showing demo data. Open data sources"><i className="dot" style={{ background: "var(--state-demo)" }} /><span className="pill-text">Demo data</span></button>;
   }
   const when = ago(data.updatedAt);
   const stale = Date.now() - new Date(data.updatedAt).getTime() > 24 * 3600_000;
   if (data.source === "csv") {
-    return <button className="source-pill" onClick={onOpen} title={`Imported ${new Date(data.updatedAt).toLocaleString("en-GB")}`}><i className="dot" style={{ background: "var(--text-muted)" }} /><span className="pill-text">CSV · {when}</span></button>;
+    return <button className="source-pill" onClick={onOpen} title={`Imported ${new Date(data.updatedAt).toLocaleString("en-GB")}`}><i className="dot" style={{ background: "var(--color-muted)" }} /><span className="pill-text">CSV, {when}</span></button>;
   }
   return (
     <button className={`source-pill ${stale ? "is-stale" : ""}`} onClick={onRetry} title={`Last Garmin sync ${new Date(data.updatedAt).toLocaleString("en-GB")}. Click to sync now.`} aria-label={`Synced ${when}. Sync now`}>
-      <i className="dot" style={{ background: stale ? "#fab219" : "#0ca30c" }} /><span className="pill-text">Synced {when}</span>
+      <i className="dot" style={{ background: stale ? "var(--state-stale)" : "var(--state-ok)" }} /><span className="pill-text">Synced {when}</span>
     </button>
   );
 }
@@ -364,7 +364,7 @@ type Ctx = ViewProps & {
 /** Small chip in a card header naming exactly which filters that card follows. */
 function Scope({ sport, range, label }: { sport?: Sport | "all"; range?: Range; label?: string }) {
   const parts = [sport === undefined ? null : sport === "all" ? "All sports" : SPORT_LABEL[sport], range ? RANGE_LABEL[range] : null, label ?? null].filter(Boolean);
-  return <span className="scope">{parts.join(" · ")}</span>;
+  return <span className="scope">{parts.join(", ")}</span>;
 }
 
 function Delta({ cur, prev, fmt }: { cur: number; prev: number; fmt: (v: number) => string }) {
@@ -392,7 +392,7 @@ function FactorBars({ parts }: { parts: ReadinessPart[] }) {
           <li className="fbar" key={f.label}>
             <span className="fbar-label">{f.label} <b>{f.value}</b></span>
             <span className="track" aria-hidden="true">
-              <span className="fill" style={{ width: `${w}%`, [pos ? "left" : "right"]: "50%", background: pos ? "#199e70" : "#ec835a" }} />
+              <span className="fill" style={{ width: `${w}%`, [pos ? "left" : "right"]: "50%", background: pos ? "var(--data-pos)" : "var(--data-neg)" }} />
             </span>
             <span className={`pts ${pos ? "pos" : "neg"}`}>{pts > 0 ? "+" : pts < 0 ? "−" : "±"}{Math.abs(pts)} pts</span>
           </li>
@@ -418,14 +418,14 @@ function useToday(data: DataSet, hr: ReturnType<typeof hrProfile>) {
 }
 /** Day tiles: one blue per band of training load, light for easy days, deep for hard ones. */
 const LOAD_SHADES = [
-  { max: 40, bg: "#d6eefb", fg: "#0c2233", label: "very easy" },
-  { max: 80, bg: "#a6d8f4", fg: "#0c2233", label: "easy" },
-  { max: 130, bg: "#6bb6e8", fg: "#08192a", label: "moderate" },
-  { max: 200, bg: "#3487cf", fg: "#ffffff", label: "hard" },
-  { max: Infinity, bg: "#1c5aa6", fg: "#ffffff", label: "very hard" },
+  { max: 40, bg: "var(--load-1)", fg: "var(--color-ink)", label: "very easy" },
+  { max: 80, bg: "var(--load-2)", fg: "var(--color-ink)", label: "easy" },
+  { max: 130, bg: "var(--load-3)", fg: "var(--color-ink)", label: "moderate" },
+  { max: 200, bg: "var(--load-4)", fg: "var(--color-paper)", label: "hard" },
+  { max: Infinity, bg: "var(--load-5)", fg: "var(--color-paper)", label: "very hard" },
 ];
 const loadShade = (load: number) => LOAD_SHADES.find((x) => load < x.max)!;
-const readyColor = (score?: number) => (score === undefined ? C.fitness : score >= 75 ? "#6fd3b5" : score >= 55 ? "#7cc6ee" : score >= 35 ? "#edb86a" : "#e8958f");
+const readyColor = (score?: number) => (score === undefined ? C.fitness : score >= 75 ? "var(--ready-prime)" : score >= 55 ? "var(--ready-ready)" : score >= 35 ? "var(--ready-moderate)" : "var(--ready-low)");
 
 function Today({ data, settings, hr, onSelect, go }: Ctx) {
   const u = settings.units;
@@ -453,8 +453,8 @@ function Today({ data, settings, hr, onSelect, go }: Ctx) {
   return (
     <div className="stack">
       <div className="greet">
-        <div className="eyebrow">{fmtDate(ymd(today()), { weekday: "long", day: "numeric", month: "long" })}</div>
         <h1>{hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening"}</h1>
+        <p className="greet-date">{fmtDate(ymd(today()), { weekday: "long", day: "numeric", month: "long" })}</p>
       </div>
       <div className="grid">
         <button className="card span-7 tap ready-card" onClick={() => go("readiness")} aria-label="Readiness details">
@@ -466,13 +466,13 @@ function Today({ data, settings, hr, onSelect, go }: Ctx) {
             <div className="form-only"><div className="big num">{last ? last.tsb.toFixed(0) : "–"}</div><div className="lvl">Form</div></div>
           )}
           <div className="ready-text">
-            <div className="eyebrow">Readiness</div>
+            <h2>Readiness</h2>
             <p className="verdict">{t.verdict.replace(/^[A-Za-z]+: /, "").replace(/^./, (c) => c.toUpperCase())}</p>
             <span className="more">See what’s behind it <IconChevron size={14} /></span>
           </div>
         </button>
-        <div className="card span-5 call-card" style={{ background: TONE_COLOR[plan.tone] }}>
-          <div className="eyebrow">Today’s call</div>
+        <div className="card span-5 call-card" data-tone={plan.tone}>
+          <h2>Today’s call</h2>
           <div className="call-title">{plan.title}</div>
           <div className="call-detail">{plan.detail}</div>
         </div>
@@ -488,12 +488,12 @@ function Today({ data, settings, hr, onSelect, go }: Ctx) {
           <div className="form-strip">
             <div><div className="value num">{last?.ctl.toFixed(0) ?? "–"}</div><div className="muted small">Fitness</div></div>
             <div><div className="value num">{last?.atl.toFixed(0) ?? "–"}</div><div className="muted small">Fatigue</div></div>
-            <div><div className="value num accent">{last?.tsb.toFixed(0) ?? "–"}</div><div className="muted small">Form · {last ? formLabel(last.tsb).split(" – ")[0].toLowerCase() : ""}</div></div>
+            <div><div className="value num accent">{last?.tsb.toFixed(0) ?? "–"}</div><div className="muted small">Form, {last ? formLabel(last.tsb).split(" – ")[0].toLowerCase() : ""}</div></div>
           </div>
         </button>
 
         <section className="card span-6" aria-labelledby="week7-h">
-          <div className="card-head"><h2 id="week7-h">Last 7 days</h2><span className="hint">{fmtDist(now.km, u)} this week · streak {st.current} d</span></div>
+          <div className="card-head"><h2 id="week7-h">Last 7 days</h2><span className="hint">{fmtDist(now.km, u)} this week, streak {st.current} d</span></div>
           <div className="week7">
             {days.map((d) => {
               const k = ymd(d);
@@ -505,7 +505,7 @@ function Today({ data, settings, hr, onSelect, go }: Ctx) {
               const mark = top ? (top.distanceKm >= 1 ? Math.round(dist(top.distanceKm, u)) : SPORT_LABEL[top.sport][0]) : isToday ? "Now" : "–";
               return (
                 <button key={k} className={`day ${top ? "has" : ""} ${isToday ? "now" : ""}`} disabled={!top} onClick={() => top && onSelect(top)}
-                  title={top ? `${top.title} · load ${Math.round(load)} (${shade!.label})` : undefined}
+                  title={top ? `${top.title}, load ${Math.round(load)} (${shade!.label})` : undefined}
                   aria-label={top ? `${top.title}, ${fmtDate(k)}, ${shade!.label} day, load ${Math.round(load)}` : `${fmtDate(k)}, rest`}>
                   <span className="mark" style={shade ? { background: shade.bg, borderColor: shade.bg, color: shade.fg } : undefined}>{mark}</span>
                   <span className="dow">{d.toLocaleDateString("en-GB", { weekday: "narrow" })}</span>
@@ -514,12 +514,12 @@ function Today({ data, settings, hr, onSelect, go }: Ctx) {
             })}
           </div>
           <div className="load-key" aria-hidden="true"><span>Easy</span>{LOAD_SHADES.map((x) => <i key={x.bg} style={{ background: x.bg }} />)}<span>Hard</span></div>
-          <div className="note" style={{ marginTop: 10 }}>This week {fmtDur(now.s, true)} · {now.n} {now.n === 1 ? "activity" : "activities"} ({now.n - prev.n >= 0 ? "+" : "−"}{Math.abs(now.n - prev.n)} vs same point last week)</div>
+          <div className="note" style={{ marginTop: 10 }}>This week {fmtDur(now.s, true)}, {now.n} {now.n === 1 ? "activity" : "activities"} ({now.n - prev.n >= 0 ? "+" : "−"}{Math.abs(now.n - prev.n)} vs same point last week)</div>
         </section>
 
         {lastAct && (
           <button className="card span-7 tap" onClick={() => onSelect(lastAct)} aria-label={`Last activity: ${lastAct.title}`}>
-            <div className="card-head"><h2>Last effort · {fmtDate(lastAct.start, { weekday: "short", day: "numeric", month: "short" })}</h2>{prs.has(lastAct.id) ? <span className="pr-badge">PR</span> : <IconChevron size={16} />}</div>
+            <div className="card-head"><h2>Last effort, {fmtDate(lastAct.start, { weekday: "short", day: "numeric", month: "short" })}</h2>{prs.has(lastAct.id) ? <span className="pr-badge">PR</span> : <IconChevron size={16} />}</div>
             <div className="effort-title">{lastAct.title}</div>
             <div className="form-strip">
               <div><div className="value num">{lastAct.distanceKm ? fmtDist(lastAct.distanceKm, u) : fmtDur(lastAct.durationS, true)}</div><div className="muted small">{lastAct.distanceKm ? "distance" : "time"}</div></div>
@@ -531,8 +531,8 @@ function Today({ data, settings, hr, onSelect, go }: Ctx) {
 
         <button className="card span-5 tap" onClick={() => go("year")} aria-label="Year details">
           <div className="card-head"><h2>{year} goal</h2><span className="hint">{fmtDist(ytd, u, 0)} / {fmtDist(settings.yearlyGoalKm, u, 0)}</span></div>
-          <div className="progress"><span style={{ width: `${Math.min(100, (ytd / settings.yearlyGoalKm) * 100)}%`, background: "var(--accent)" }} /></div>
-          <div className="note" style={{ marginTop: 8 }}>{Math.round((ytd / settings.yearlyGoalKm) * 100)}% done · {settings.goalSport === "all" ? "all sports" : SPORT_LABEL[settings.goalSport]}</div>
+          <div className="progress"><span style={{ width: `${Math.min(100, (ytd / settings.yearlyGoalKm) * 100)}%`, background: "var(--data-1)" }} /></div>
+          <div className="note" style={{ marginTop: 8 }}>{Math.round((ytd / settings.yearlyGoalKm) * 100)}% done, {settings.goalSport === "all" ? "all sports" : SPORT_LABEL[settings.goalSport]}</div>
         </button>
       </div>
     </div>
@@ -549,15 +549,15 @@ function ReadinessView({ data, hr }: Ctx) {
             <div><div className="big num">{ready.score}</div><div className="lvl" style={{ color: readyColor(ready.score) }}>{ready.level}</div></div>
           </Ring>
         ) : <div className="form-only"><div className="big num">{last ? last.tsb.toFixed(0) : "–"}</div><div className="lvl">Form</div></div>}
-        <div className="ready-text"><p className="verdict">{verdict}</p><div className="note">An estimate from form, HRV, sleep and resting heart rate — not Garmin&apos;s score.</div></div>
+        <div className="ready-text"><p className="verdict">{verdict}</p><div className="note">An estimate from form, HRV, sleep and resting heart rate, not Garmin&apos;s score.</div></div>
       </section>
       <section className="card span-7" aria-labelledby="factors-h">
         <CardHead id="factors-h" title="What moves the score" />
         {ready ? <FactorBars parts={ready.parts} /> : <p className="note">Connect Garmin sync to add HRV, sleep and resting heart rate.</p>}
         <div className="note" style={{ marginTop: 12 }}>Starts at 60; each factor adds or takes away points. Prime 75+, Ready 55+, Moderate 35+, otherwise Low.</div>
       </section>
-      <section className="card span-5 call-card" style={{ background: TONE_COLOR[plan.tone] }}>
-        <div className="eyebrow">So today</div><div className="call-title">{plan.title}</div><div className="call-detail">{plan.detail}</div>
+      <section className="card span-5 call-card" data-tone={plan.tone}>
+        <h2>So today</h2><div className="call-title">{plan.title}</div><div className="call-detail">{plan.detail}</div>
       </section>
     </div>
   );
@@ -581,7 +581,7 @@ function BodyView(p: Ctx) {
         <button className="card span-6 tap" onClick={() => go("load")} aria-label="Training load details">
           <div className="card-head"><h2>Training load</h2><IconChevron size={16} /></div>
           <div className="form-strip">
-            <div><div className="value num accent">{last?.tsb.toFixed(0) ?? "–"}</div><div className="muted small">Form · {last ? formLabel(last.tsb) : ""}</div></div>
+            <div><div className="value num accent">{last?.tsb.toFixed(0) ?? "–"}</div><div className="muted small">Form, {last ? formLabel(last.tsb) : ""}</div></div>
             <div><div className="value num">{last?.ctl.toFixed(0) ?? "–"}</div><div className="muted small">Fitness</div></div>
             <div><div className="value num">{last?.atl.toFixed(0) ?? "–"}</div><div className="muted small">Fatigue</div></div>
           </div>
@@ -589,11 +589,11 @@ function BodyView(p: Ctx) {
         </button>
         <section className="card span-6" aria-labelledby="bhrv-h">
           <div className="card-head"><h2 id="bhrv-h">Overnight HRV</h2><button className="btn ghost sm" onClick={() => go("recovery")}>Recovery<IconChevron size={14} /></button></div>
-          {recent.some((d) => d.hrv) ? <WellnessLine data={recent} field="hrv" color="#7cc6ee" unit="ms" height={170} /> : <div className="empty"><p>No HRV data yet. Garmin sync adds it.</p></div>}
+          {recent.some((d) => d.hrv) ? <WellnessLine data={recent} field="hrv" color="var(--data-5)" unit="ms" height={170} /> : <div className="empty"><p>No HRV data yet. Garmin sync adds it.</p></div>}
         </section>
         <section className="card span-6" aria-labelledby="bsleep-h">
-          <div className="card-head"><h2 id="bsleep-h">Sleep · last 14 nights</h2><span className="hint">dashed = 8h</span></div>
-          {recent.some((d) => d.sleepS) ? <WellnessBars data={data.daily.slice(-14)} field="sleepS" color="#7cc6ee" unit="h" transform={(v) => v / 3600} goal={8} digits={1} height={170} /> : <div className="empty"><p>No sleep data yet.</p></div>}
+          <div className="card-head"><h2 id="bsleep-h">Sleep, last 14 nights</h2><span className="hint">dashed = 8h</span></div>
+          {recent.some((d) => d.sleepS) ? <WellnessBars data={data.daily.slice(-14)} field="sleepS" color="var(--data-5)" unit="h" transform={(v) => v / 3600} goal={8} digits={1} height={170} /> : <div className="empty"><p>No sleep data yet.</p></div>}
         </section>
         <section className="card span-6" aria-labelledby="bvol-h">
           <div className="card-head">
@@ -628,7 +628,7 @@ function Journal(p: Ctx) {
       </div>
       {cal ? (
         <section className="card" aria-labelledby="heat-h">
-          <div className="card-head"><h2 id="heat-h">Last 12 months</h2><span className="hint">{fmtInt(streaks(p.data.activities.filter((a) => dayOf(a) >= ymd(addDays(today(), -365)))).activeDays)} active days · all sports</span></div>
+          <div className="card-head"><h2 id="heat-h">Last 12 months</h2><span className="hint">{fmtInt(streaks(p.data.activities.filter((a) => dayOf(a) >= ymd(addDays(today(), -365)))).activeDays)} active days, all sports</span></div>
           <Heatmap acts={p.data.activities} units={p.settings.units} />
         </section>
       ) : <Activities {...p} />}
@@ -663,10 +663,10 @@ function YearView({ settings, data, sport, range, rangeAll, inRange }: Ctx) {
         <div className="card-head"><h2 id="goal-h">{year} goal</h2><span className="hint">{settings.goalSport === "all" ? "All sports" : SPORT_LABEL[settings.goalSport]}</span></div>
         <div className="goal-figs num"><span className="value">{fmtDist(ytd, u, 0)}</span><span className="muted">of {fmtDist(settings.yearlyGoalKm, u, 0)}</span></div>
         <div className="progress" role="progressbar" aria-valuemin={0} aria-valuemax={Math.round(settings.yearlyGoalKm)} aria-valuenow={Math.round(ytd)} aria-label={`${year} goal progress`}>
-          <span style={{ width: `${Math.min(100, (ytd / settings.yearlyGoalKm) * 100)}%`, background: ytd >= expected ? "#6fd3b5" : "var(--accent)" }} />
+          <span style={{ width: `${Math.min(100, (ytd / settings.yearlyGoalKm) * 100)}%`, background: ytd >= expected ? "var(--data-pos)" : "var(--data-1)" }} />
           <i className="pace-mark" style={{ left: `${Math.min(100, (expected / settings.yearlyGoalKm) * 100)}%` }} />
         </div>
-        <div className="note" style={{ marginTop: 8 }}><b className="secondary">{ytd >= expected ? "Ahead of schedule" : `${fmtDist(expected - ytd, u, 0)} behind schedule`}</b> · on pace for {fmtDist(projected, u, 0)}. The white marker is where you should be today. Change the goal in Data &amp; settings.</div>
+        <div className="note" style={{ marginTop: 8 }}><b className="secondary">{ytd >= expected ? "Ahead of schedule" : `${fmtDist(expected - ytd, u, 0)} behind schedule`}</b>, on pace for {fmtDist(projected, u, 0)}. The white marker is where you should be today. Change the goal in Data &amp; settings.</div>
       </section>
       <section className="card span-7" aria-labelledby="mix-h">
         <CardHead id="mix-h" title="Sport mix"><Scope sport="all" range={range} /></CardHead>
@@ -729,14 +729,14 @@ function Training({ settings, hr, inRange, rangeAll, pmcRange, data, range, spor
           <div className="kpi"><div className="label">Form (TSB)</div><div className="value">{last?.tsb.toFixed(0) ?? "–"}</div><div className="delta muted">{last ? formLabel(last.tsb) : ""}</div></div>
         </div>
         <PmcChart data={pmcRange} />
-        <Legend items={[{ label: "Fitness (CTL)", color: C.fitness, kind: "line" }, { label: "Fatigue (ATL)", color: C.fatigue, kind: "line" }, { label: "Form (TSB)", color: "rgba(141,140,134,.5)" }]} />
-        <div className="note" style={{ marginTop: 8 }}>42-day fitness vs 7-day fatigue from {inRange.some((a) => a.tss) ? "TSS" : "heart-rate TRIMP"} · max HR {hr.max}{hr.estimated ? " (est.)" : ""}, rest {hr.rest}</div>
+        <Legend items={[{ label: "Fitness (CTL)", color: C.fitness, kind: "line" }, { label: "Fatigue (ATL)", color: C.fatigue, kind: "line" }, { label: "Form (TSB)", color: "var(--data-form)" }]} />
+        <div className="note" style={{ marginTop: 8 }}>42-day fitness vs 7-day fatigue from {inRange.some((a) => a.tss) ? "TSS" : "heart-rate TRIMP"}, max HR {hr.max}{hr.estimated ? " (est.)" : ""}, rest {hr.rest}</div>
       </section>
 
       <RacePredictor data={data} settings={settings} onSelect={onSelect} />
 
       <section className="card span-7" aria-labelledby="pace-h">
-        <CardHead id="pace-h" title="Running pace trend"><span className="hint">{runs.length} runs</span><Scope label={`Runs · ${RANGE_LABEL[range]}`} /></CardHead>
+        <CardHead id="pace-h" title="Running pace trend"><span className="hint">{runs.length} runs</span><Scope label={`Runs, ${RANGE_LABEL[range]}`} /></CardHead>
         {sport !== "all" && sport !== "run" ? <div className="empty"><p>Pace trend is for runs. Switch the sport filter to Run or All sports.</p></div> : <PaceTrend runs={runs} units={u} />}
       </section>
 
@@ -745,7 +745,7 @@ function Training({ settings, hr, inRange, rangeAll, pmcRange, data, range, spor
         <HBars rows={zones.map((z, i) => ({ label: z.zone, value: z.seconds, color: ZONE_COLORS[i], sub: `${z.pct}%` }))} fmt={(v) => fmtHours(v)} />
         <div className="note" style={{ marginTop: 12 }}>
           Time by average-HR zone (approx.), as % of max HR ({ZONES.slice(1).map((z) => `${Math.round(z.lo * 100)}`).join(" / ")}%).
-          {zones[0].pct + zones[1].pct >= 70 ? " Mostly easy — polarised-style base." : " Consider more easy volume (aim ~80% in Z1–Z2)."}
+          {zones[0].pct + zones[1].pct >= 70 ? " Mostly easy: a polarised-style base." : " Consider more easy volume (aim ~80% in Z1 and Z2)."}
         </div>
       </section>
 
@@ -763,25 +763,28 @@ function RacePredictor({ data, settings, onSelect }: Pick<Ctx, "data" | "setting
   };
   return (
     <section className="card span-12" aria-labelledby="predict-h">
-      <CardHead id="predict-h" title="Race predictor"><span className="hint">from your best runs · last {PREDICT_WINDOW_DAYS} days</span></CardHead>
+      <CardHead id="predict-h" title="Race predictor"><span className="hint">from your best runs, last {PREDICT_WINDOW_DAYS} days</span></CardHead>
       {preds.length === 0 ? (
         <div className="empty"><p>Run at least 3 km in the last {PREDICT_WINDOW_DAYS} days to get race predictions.</p></div>
       ) : (
+        <div className="predict-wrap">
+        <TrackFigure pace={preds.find((p) => p.key === "5k") ? preds.find((p) => p.key === "5k")!.seconds / 5 : undefined} />
         <div className="predict-grid">
           {preds.map((p) => (
             <button key={p.key} className="predict tap" onClick={() => onSelect(p.source)}
               aria-label={`${p.label}: predicted ${clock(p.seconds)}, from ${p.source.title} on ${fmtDate(p.source.start)}`}>
-              <div className="eyebrow">{p.label}</div>
+              <span className="predict-label">{p.label}</span>
               <div className="predict-time">{clock(p.seconds)}</div>
               <div className="predict-pace">{fmtPace(p.seconds / p.km, u)}</div>
               <div className="predict-src"><span className={`conf conf-${p.confidence}`}>{CONF[p.confidence]}</span> from {fmtDist(p.source.distanceKm, u)} on {fmtDate(p.source.start, { day: "numeric", month: "short" })}</div>
             </button>
           ))}
         </div>
+        </div>
       )}
       <div className="note" style={{ marginTop: 12 }}>
         Each recent run is extrapolated with Riegel&apos;s formula and the fastest result counts, so hard efforts move these more than easy days.
-        Predictions from much shorter runs are optimistic, especially for the marathon, which also needs the long-run volume behind it. Tap a card to see the run it came from.
+        Predictions from much shorter runs are optimistic, especially for the marathon, which also needs the long-run volume behind it. Tap a time to see the run it came from; move along the track to read a split at your 5K pace.
       </div>
     </section>
   );
@@ -792,10 +795,10 @@ function ActRow({ a, u, onClick, compact, pr }: { a: Activity; u: Settings["unit
   const pace = a.sport === "run" || a.sport === "walk" || a.sport === "hike" ? fmtPace(pacePerKm(a), u) : a.sport === "ride" ? fmtSpeed(a.distanceKm, a.movingS || a.durationS, u) : a.sport === "swim" && a.distanceKm ? `${fmtPace(pacePerKm(a) / 10, "km", false)} /100m` : "";
   return (
     <button className="act" onClick={onClick}>
-      <div className="act-icon" style={{ background: `${SPORT_COLOR[a.sport]}26`, color: SPORT_COLOR[a.sport] }}><SportIcon sport={a.sport} size={20} /></div>
+      <div className="act-icon" style={{ background: `color-mix(in oklab, ${SPORT_COLOR[a.sport]} 14%, transparent)`, color: SPORT_COLOR[a.sport] }}><SportIcon sport={a.sport} size={20} /></div>
       <div style={{ minWidth: 0 }}>
         <div className="act-title">{a.title}{pr && <span className="pr-badge" title="Set a personal record">PR</span>}</div>
-        <div className="act-sub">{fmtDate(a.start, { weekday: "short", day: "numeric", month: "short" })} · {a.start.slice(11, 16)}{a.hrStatus === "pending" ? " · waiting for HR" : ""}</div>
+        <div className="act-sub">{fmtDate(a.start, { weekday: "short", day: "numeric", month: "short" })}, {a.start.slice(11, 16)}{a.hrStatus === "pending" ? ", waiting for HR" : ""}</div>
       </div>
       <div className="act-stats">
         {a.distanceKm > 0 && <div>{fmtDist(a.distanceKm, u)}<small>distance</small></div>}
@@ -898,13 +901,13 @@ function Health({ dailyRange, openData, data }: Ctx) {
           <div className="kpi"><div className="label">Steps / day</div><div className="value">{a("steps") ? fmtInt(a("steps")!) : "–"}</div></div>
         </div>
       </section>
-      <section className="card span-6"><div className="card-head"><h2>Resting heart rate</h2><span className="hint">bpm · 7-day avg bold</span></div><WellnessLine data={dailyRange} field="restingHr" color="#d55181" unit="bpm" /></section>
-      <section className="card span-6"><div className="card-head"><h2>Overnight HRV</h2><span className="hint">ms · 7-day avg bold</span></div><WellnessLine data={dailyRange} field="hrv" color="#199e70" unit="ms" /></section>
-      <section className="card span-6"><div className="card-head"><h2>Sleep duration</h2><span className="hint">hours · dashed = 8h</span></div><WellnessBars data={dailyRange} field="sleepS" color="#9085e9" unit="h" transform={(v) => v / 3600} goal={8} digits={1} /></section>
-      <section className="card span-6"><div className="card-head"><h2>Sleep score</h2><span className="hint">0–100</span></div><WellnessLine data={dailyRange} field="sleepScore" cap={100} color="#9085e9" unit="" /></section>
-      <section className="card span-6"><div className="card-head"><h2>Steps</h2><span className="hint">dashed = 10,000 goal</span></div><WellnessBars data={dailyRange} field="steps" color="#3987e5" unit="steps" goal={10000} /></section>
-      <section className="card span-6"><div className="card-head"><h2>Body Battery (peak)</h2><span className="hint">0–100</span></div><WellnessLine data={dailyRange} field="bodyBattery" cap={100} color="#c98500" unit="" /></section>
-      <section className="card span-12"><div className="card-head"><h2>Stress</h2><span className="hint">avg daily stress · lower is calmer</span></div><WellnessLine data={dailyRange} field="stress" cap={100} color="#d95926" unit="" height={180} /></section>
+      <section className="card span-6"><div className="card-head"><h2>Resting heart rate</h2><span className="hint">bpm, 7-day avg bold</span></div><WellnessLine data={dailyRange} field="restingHr" color="var(--data-5)" unit="bpm" /></section>
+      <section className="card span-6"><div className="card-head"><h2>Overnight HRV</h2><span className="hint">ms, 7-day avg bold</span></div><WellnessLine data={dailyRange} field="hrv" color="var(--data-5)" unit="ms" /></section>
+      <section className="card span-6"><div className="card-head"><h2>Sleep duration</h2><span className="hint">hours, dashed = 8h</span></div><WellnessBars data={dailyRange} field="sleepS" color="var(--data-5)" unit="h" transform={(v) => v / 3600} goal={8} digits={1} /></section>
+      <section className="card span-6"><div className="card-head"><h2>Sleep score</h2><span className="hint">0 to 100</span></div><WellnessLine data={dailyRange} field="sleepScore" cap={100} color="var(--data-5)" unit="" /></section>
+      <section className="card span-6"><div className="card-head"><h2>Steps</h2><span className="hint">dashed = 10,000 goal</span></div><WellnessBars data={dailyRange} field="steps" color="var(--data-5)" unit="steps" goal={10000} /></section>
+      <section className="card span-6"><div className="card-head"><h2>Body Battery (peak)</h2><span className="hint">0 to 100</span></div><WellnessLine data={dailyRange} field="bodyBattery" cap={100} color="var(--data-5)" unit="" /></section>
+      <section className="card span-12"><div className="card-head"><h2>Stress</h2><span className="hint">avg daily stress, lower is calmer</span></div><WellnessLine data={dailyRange} field="stress" cap={100} color="var(--data-5)" unit="" height={180} /></section>
     </div>
   );
 }
@@ -1001,7 +1004,7 @@ function RecordsWall({ data, u, onSelect, part }: { data: DataSet; u: Settings["
       <>
       {hero && (
         <button className="span-12 pr-hero" onClick={() => onSelect(hero.activity)}>
-          <span className="eyebrow">{hero.label} · {fmtDate(hero.activity.start, { day: "numeric", month: "short", year: "numeric" })}</span>
+          <span className="pr-hero-label">{hero.label}, {fmtDate(hero.activity.start, { day: "numeric", month: "short", year: "numeric" })}</span>
           <span className="pr-hero-sub" style={{ fontWeight: 600, opacity: 1 }}>{hero.activity.title.trim()}</span>
           <span className="pr-hero-time num">{fmtRecord(hero, u)}</span>
           <span className="pr-hero-sub">{hero.prev === undefined ? `Your first ${hero.label.toLowerCase()}.` : `${fmtGain(hero, u)} than before.`}</span>
@@ -1018,7 +1021,7 @@ function RecordsWall({ data, u, onSelect, part }: { data: DataSet; u: Settings["
               if (k === "longest-ride") return null;
               return (
                 <div key={k} className="rec wall empty-rec">
-                  <div className="label">{label}</div><div className="value muted">–</div>
+                  <div className="label">{label}</div><div className="value muted">Not yet</div>
                   <div className="sub">{band ? `No run of about ${band.label} yet` : "No runs yet"}</div>
                 </div>
               );
@@ -1027,7 +1030,7 @@ function RecordsWall({ data, u, onSelect, part }: { data: DataSet; u: Settings["
               <button key={k} className="rec click wall" onClick={() => onSelect(e.activity)}>
                 <div className="label">{label}</div>
                 <div className="value">{fmtRecord(e, u)}</div>
-                <div className="sub">{band ? `${fmtPace(e.value / band.km, u)} · ` : ""}{fmtDate(e.activity.start, { day: "numeric", month: "short", year: "numeric" })}</div>
+                <div className="sub">{band ? `${fmtPace(e.value / band.km, u)}, ` : ""}{fmtDate(e.activity.start, { day: "numeric", month: "short", year: "numeric" })}</div>
                 <div className="sub muted">{e.activity.title}</div>
                 {e.prev !== undefined && <div className="gain">{fmtGain(e, u)}</div>}
               </button>
@@ -1041,7 +1044,7 @@ function RecordsWall({ data, u, onSelect, part }: { data: DataSet; u: Settings["
           )}
         </div>
         <div className="note" style={{ marginTop: 10 }}>
-          Distance records use whole runs of about that distance (e.g. 4.95–6.5 km for 5 km), timed by the clock including stops, like a race result, and scaled to the exact distance. A faster 5 km inside a longer run doesn&apos;t count. Treadmill runs count for distance only.
+          Distance records use whole runs of about that distance (e.g. 4.95 to 6.5 km for 5 km), timed by the clock including stops, like a race result, and scaled to the exact distance. A faster 5 km inside a longer run doesn&apos;t count. Treadmill runs count for distance only.
         </div>
       </section>
       </>
@@ -1083,13 +1086,13 @@ function ShoesCard({ data, setData, u }: { data: DataSet; setData: React.Dispatc
   const put = (g: Gear) => setData((d) => (d ? { ...d, gear: g } : d));
   const active = stats.filter((s) => !s.shoe.retired), retired = stats.filter((s) => s.shoe.retired);
   const row = (s: (typeof stats)[number]) => {
-    const tone = s.pct >= 1 ? "var(--bad, #e5484d)" : s.pct >= 0.8 ? "var(--warning)" : "var(--accent)";
+    const tone = s.pct >= 1 ? "var(--color-error)" : s.pct >= 0.8 ? "var(--data-4)" : "var(--data-1)";
     return (
       <div key={s.shoe.id} className="shoe">
         <div className="shoe-top">
           <div style={{ minWidth: 0 }}>
             <div className="shoe-name">{s.shoe.name}{gear.defaultShoe === s.shoe.id && !s.shoe.retired && <span className="chip static mini">Default</span>}{s.shoe.retired && <span className="chip static mini">Retired</span>}</div>
-            <div className="muted" style={{ fontSize: 12 }}>{s.runs} {s.runs === 1 ? "activity" : "activities"}{s.last ? ` · last ${fmtDate(s.last, { day: "numeric", month: "short" })}` : ""}{s.shoe.startKm ? ` · incl. ${fmtDist(s.shoe.startKm, u, 0)} before Pulse` : ""}</div>
+            <div className="muted" style={{ fontSize: 12 }}>{s.runs} {s.runs === 1 ? "activity" : "activities"}{s.last ? `, last ${fmtDate(s.last, { day: "numeric", month: "short" })}` : ""}{s.shoe.startKm ? `, incl. ${fmtDist(s.shoe.startKm, u, 0)} before Pulse` : ""}</div>
           </div>
           <div className="shoe-km">{fmtDist(s.km, u, 0)}<small> / {fmtDist(s.shoe.limitKm, u, 0)}</small></div>
         </div>
@@ -1202,8 +1205,8 @@ function ActivityModal({ a, settings, hr, onClose, onEdit, onDelete, data, setDa
     <Modal labelledBy="act-title" onClose={onClose}>
       <div className="modal-head">
         <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
-          <div className="act-icon" style={{ background: `${SPORT_COLOR[a.sport]}26`, color: SPORT_COLOR[a.sport] }}><SportIcon sport={a.sport} size={22} /></div>
-          <div><h3 id="act-title">{a.title}</h3><div className="muted" style={{ fontSize: 13 }}>{a.rawType} · {fmtDate(a.start, { weekday: "long", day: "numeric", month: "long", year: "numeric" })} · {a.start.slice(11, 16)}</div></div>
+          <div className="act-icon" style={{ background: `color-mix(in oklab, ${SPORT_COLOR[a.sport]} 14%, transparent)`, color: SPORT_COLOR[a.sport] }}><SportIcon sport={a.sport} size={22} /></div>
+          <div><h3 id="act-title">{a.title}</h3><div className="muted" style={{ fontSize: 13 }}>{a.rawType}, {fmtDate(a.start, { weekday: "long", day: "numeric", month: "long", year: "numeric" })}, {a.start.slice(11, 16)}</div></div>
         </div>
         <button className="btn icon-btn ghost" onClick={onClose} aria-label="Close"><IconX /></button>
       </div>
@@ -1212,7 +1215,7 @@ function ActivityModal({ a, settings, hr, onClose, onEdit, onDelete, data, setDa
           <div className="chips" aria-label="Muscle groups">{(a.muscles ?? []).map((m) => <span key={m} className="chip static">{MUSCLE_LABEL[m]}</span>)}</div>
           {a.hrStatus === "pending" && <div className="msg" role="status"><IconSync size={16} /><span>Waiting for heart-rate data. HR, calories and load fill in automatically at the next Garmin sync after your watch has uploaded this session. Until then, load is a rough estimate from duration.</span></div>}
           {a.hrStatus === "missing" && <div className="msg err" role="status"><IconAlert size={16} /><span>Garmin had no heart-rate data for this time window, so HR and calories couldn&apos;t be calculated. Load is estimated from duration only.</span></div>}
-          {a.hrStatus === "done" && <div className="note" style={{ marginTop: 8 }}>Calculated from {a.hrSamples} all-day heart-rate samples (about every 2 min, so max HR may read a little low). Calories are a heart-rate estimate (Keytel){a.calories ? "" : " — add age, weight and sex in Preferences, then edit and save this workout to recalculate"}.</div>}
+          {a.hrStatus === "done" && <div className="note" style={{ marginTop: 8 }}>Calculated from {a.hrSamples} all-day heart-rate samples (about every 2 min, so max HR may read a little low). Calories are a heart-rate estimate (Keytel){a.calories ? "" : ": add age, weight and sex in Preferences, then edit and save this workout to recalculate"}.</div>}
         </div>
       )}
       {myPrs && <div className="pr-banner" role="status"><span className="pr-badge">PR</span><span>Personal record when you did it: <b>{myPrs.join(", ")}</b></span></div>}
@@ -1244,7 +1247,7 @@ function ActivityModal({ a, settings, hr, onClose, onEdit, onDelete, data, setDa
         <div className="section">
           <h4>Intensity</h4>
           <div style={{ display: "flex", gap: 4 }} aria-hidden="true">
-            {ZONES.map((z, i) => <div key={z.name} style={{ flex: 1, height: 8, borderRadius: 4, background: i === zi ? ZONE_COLORS[i] : "var(--surface-3)" }} title={z.name} />)}
+            {ZONES.map((z, i) => <div key={z.name} style={{ flex: 1, height: 8, borderRadius: 4, background: i === zi ? ZONE_COLORS[i] : "var(--color-paper-3)" }} title={z.name} />)}
           </div>
           <div className="note" style={{ marginTop: 6 }}>Average HR at {Math.round(hrPct * 100)}% of max → <b>{ZONES[zi]?.name}</b></div>
         </div>
@@ -1311,7 +1314,7 @@ function DataModal({ pane, setPane, data, setData, settings, setSettings, sync, 
         daily = data.daily;
       }
       setData({ source: data.source === "garmin" && mode === "merge" ? "garmin" : "csv", updatedAt: new Date().toISOString(), activities, daily });
-      setMsg({ ok: true, text: `Imported ${res.activities.length} activities (${fmtDate(res.activities[0].start)} – ${fmtDate(res.activities[res.activities.length - 1].start)})${res.skipped ? `, skipped ${res.skipped} rows` : ""}.` });
+      setMsg({ ok: true, text: `Imported ${res.activities.length} activities (${fmtDate(res.activities[0].start)} to ${fmtDate(res.activities[res.activities.length - 1].start)})${res.skipped ? `, skipped ${res.skipped} rows` : ""}.` });
     } catch (e) {
       setMsg({ ok: false, text: (e as Error).message });
     }
@@ -1344,7 +1347,7 @@ function DataModal({ pane, setPane, data, setData, settings, setSettings, sync, 
     document.getElementById(`pane-tab-${PANES[next].id}`)?.focus();
   };
 
-  const status = data.source === "demo" ? "Showing demo data" : `${data.source === "csv" ? "CSV import" : "Garmin sync"} · ${fmtInt(data.activities.length)} activities · updated ${ago(data.updatedAt)}`;
+  const status = data.source === "demo" ? "Showing demo data" : `${data.source === "csv" ? "CSV import" : "Garmin sync"}, ${fmtInt(data.activities.length)} activities, updated ${ago(data.updatedAt)}`;
 
   return (
     <Modal labelledBy="data-title" onClose={onClose}>
@@ -1518,7 +1521,7 @@ function WorkoutModal({ initial, settings, canSync, onClose, onSave, onSettings 
           </div>
           <div className="note" style={{ marginTop: 8 }}>
             {mins > 0 ? <>Duration <b className="secondary">{fmtDur(mins * 60, true)}</b>. </> : null}
-            {mins > 6 * 60 ? "That's longer than 6 hours — check the times. " : mins < 5 ? "Workout must be at least 5 minutes. " : ""}
+            {mins > 6 * 60 ? "That's longer than 6 hours: check the times. " : mins < 5 ? "Workout must be at least 5 minutes. " : ""}
             Heart rate, calories and training load are filled in from your Garmin all-day heart rate at the next sync{canSync ? "" : " (set up Garmin sync under Data & settings)"}.
           </div>
           {profileMissing && <div className="note" style={{ marginTop: 6 }}>Calories need your age, weight and sex. <button type="button" className="link" onClick={onSettings}>Add them in Preferences</button></div>}
