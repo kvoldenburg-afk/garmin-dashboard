@@ -22,6 +22,7 @@ import {
 } from "./icons";
 import Modal from "./Modal";
 import { PulseSymbol } from "./PulseSymbol";
+import { Toasts, toast } from "./fx/Toasts";
 import { Backdrop, CountUp, FormScrub, LapRunner, Reactor, Roll, Spark, SpringPicker, WeekBars, YearRing, Zones, useEntrance, useTilt } from "./fx/widgets";
 import type { FormPoint, WeekDay } from "./fx/widgets";
 import { ShoeArt, SHOE_COLORS } from "./fx/ShoeArt";
@@ -67,7 +68,7 @@ const LS_SECRET = "pulse.syncSecret";
 const DEFAULT_SETTINGS: Settings = { units: "km", yearlyGoalKm: 2000, goalSport: "all" };
 
 type SyncResult = { activities: Activity[]; daily: DailyWellness[]; hr?: Record<string, HrSample[]>; warnings?: string[] };
-type SyncState = { state: "idle" | "running" | "ok" | "error"; error?: string };
+type SyncState = { state: "idle" | "running" | "ok" | "error"; error?: string; justDone?: boolean; attempt?: number };
 type Pane = "sources" | "prefs" | "backup";
 
 function mergeSync(data: DataSet, j: { activities: Activity[]; daily: DailyWellness[] }): DataSet {
@@ -172,10 +173,11 @@ export default function Dashboard() {
         const m = mergeSync(d, j);
         return { ...m, activities: applyHr(m.activities, j.hr ?? {}, settingsRef.current) };
       });
-      setSync({ state: "ok" });
+      setSync({ state: "ok", justDone: true });
+      setTimeout(() => setSync((s) => (s.state === "ok" ? { state: "ok" } : s)), 2200);
       return j;
     } catch (err) {
-      setSync({ state: "error", error: (err as Error).message });
+      setSync((s) => ({ state: "error", error: (err as Error).message, attempt: (s.attempt ?? 0) + 1 }));
       throw err;
     }
   }, []);
@@ -203,6 +205,7 @@ export default function Dashboard() {
   return (
     <div className={`shell fx ${data.source === "demo" ? "is-demo" : ""}`}>
       <Backdrop />
+      <Toasts />
       <header className="topbar">
         <div className="brand">
           <div className="brand-mark"><PulseSymbol size={34} /></div>
@@ -224,7 +227,7 @@ export default function Dashboard() {
         <form className="banner" onSubmit={(e) => { e.preventDefault(); doSync(bannerPw, 365).catch(() => {}); }}>
           <span><b>Your Garmin account is connected.</b> Enter your sync password once on this device to load your data. Until then you&apos;re seeing demo data.</span>
           <span style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            <input className="search" style={{ minWidth: 180 }} type="password" placeholder="Sync password" aria-label="Sync password" value={bannerPw} onChange={(e) => setBannerPw(e.target.value)} autoComplete="current-password" />
+            <input key={sync.attempt} className={`search ${sync.state === "error" ? "shake" : ""}`} aria-invalid={sync.state === "error" || undefined} style={{ minWidth: 180 }} type="password" placeholder="Sync password" aria-label="Sync password" value={bannerPw} onChange={(e) => setBannerPw(e.target.value)} autoComplete="current-password" />
             <button className="btn primary" disabled={!bannerPw || sync.state === "running"}><IconSync size={16} />{sync.state === "running" ? "Syncing…" : "Load my data"}</button>
           </span>
           {sync.state === "error" && <span role="alert" style={{ width: "100%", color: "#ff8c8c", fontSize: 13 }}>{sync.error}</span>}
@@ -283,7 +286,7 @@ export default function Dashboard() {
         <ActivityModal a={selected} settings={settings} hr={hrProfile(data.activities, data.daily, settings)} onClose={() => setSelected(null)}
           data={data} setData={setData}
           onEdit={() => { setWorkout(selected); setSelected(null); }}
-          onDelete={() => { setData({ ...data, activities: data.activities.filter((x) => x.id !== selected.id) }); setSelected(null); }} />
+          onDelete={() => { setData({ ...data, activities: data.activities.filter((x) => x.id !== selected.id) }); setSelected(null); toast("Activity deleted"); }} />
       )}
       {workout && (
         <WorkoutModal initial={workout === "new" ? undefined : workout} settings={settings} canSync={!!getSecret()}
@@ -292,6 +295,7 @@ export default function Dashboard() {
             const others = data.activities.filter((x) => x.id !== w.id);
             setData({ ...data, activities: [...others, w].sort((x, y) => x.start.localeCompare(y.start)) });
             setWorkout(null);
+            toast(workout === "new" ? "Workout logged" : "Workout updated");
           }}
           onSettings={() => { setWorkout(null); setPane("prefs"); }} />
       )}
@@ -309,17 +313,20 @@ const NAV: { id: MainTab; label: string; short: string; icon: React.ReactNode }[
 /* ----------------------------- Sync status ----------------------------- */
 function SyncChip({ data, sync, onRetry, onOpen }: { data: DataSet; sync: SyncState; onRetry: () => void; onOpen: () => void }) {
   if (sync.state === "running") {
-    return <span className="source-pill" role="status"><IconSync size={13} className="spin" /><span className="pill-text">Syncing…</span></span>;
+    return <span className="source-pill" role="status"><IconSync size={13} className="spin" /><span className="pill-text shimmer-text">Syncing…</span></span>;
   }
   if (sync.state === "error") {
     return (
-      <button className="source-pill is-error" onClick={onRetry} title={sync.error} aria-label={`Sync failed: ${sync.error}. Retry`}>
+      <button key={sync.attempt} className="source-pill is-error shake" onClick={onRetry} title={sync.error} aria-label={`Sync failed: ${sync.error}. Retry`}>
         <IconAlert size={13} />Sync failed<span className="pill-action">Retry</span>
       </button>
     );
   }
   if (data.source === "demo") {
     return <button className="source-pill" onClick={onOpen} aria-label="Showing demo data. Open data sources"><i className="dot" style={{ background: "#c98500" }} /><span className="pill-text">Demo data</span></button>;
+  }
+  if (sync.justDone) {
+    return <span className="source-pill is-done" role="status"><IconCheck size={13} className="pop-in" /><span className="pill-text">Up to date</span></span>;
   }
   const when = ago(data.updatedAt);
   const stale = Date.now() - new Date(data.updatedAt).getTime() > 24 * 3600_000;
@@ -451,7 +458,7 @@ function TiltCard({ className, children, ...rest }: React.HTMLAttributes<HTMLEle
   const ref = useTilt<HTMLElement>();
   const Tag = (rest.as ?? "section") as "section";
   const { as: _as, ...props } = rest; void _as;
-  return <Tag ref={ref as React.Ref<HTMLElement>} className={className} {...props}>{children}</Tag>;
+  return <Tag ref={ref as React.Ref<HTMLElement>} className={`${className ?? ""} is-tilt`} {...props}>{children}</Tag>;
 }
 
 function formPoints(all: ReturnType<typeof pmc>, days: number): FormPoint[] {
@@ -1160,11 +1167,13 @@ function ShoesCard({ data, setData, u }: { data: DataSet; setData: React.Dispatc
             const assign = Object.fromEntries(Object.entries(gear.assign).filter(([, v]) => v !== id));
             put({ shoes: gear.shoes.filter((x) => x.id !== id), assign, defaultShoe: gear.defaultShoe === id ? undefined : gear.defaultShoe });
             setEdit(null);
+            toast("Shoes removed");
           }}
           onSave={(sh, makeDefault) => {
             const shoes = gear.shoes.some((x) => x.id === sh.id) ? gear.shoes.map((x) => (x.id === sh.id ? sh : x)) : [...gear.shoes, sh];
             put({ ...gear, shoes, defaultShoe: makeDefault ? sh.id : gear.defaultShoe === sh.id ? undefined : gear.defaultShoe });
             setEdit(null);
+            toast(`${sh.name} saved`);
           }} />
       ) : demo ? (
         <div className="empty"><p>Connect Garmin or import your data to track your shoes.</p></div>

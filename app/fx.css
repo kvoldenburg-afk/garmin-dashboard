@@ -1,3 +1,11 @@
+/* ---------- motion tokens: few things move, the ones that do are clear ---------- */
+:root {
+  --dur-xs: 120ms; --dur-s: 200ms; --dur-m: 340ms; --dur-l: 520ms; --dur-xl: 900ms;
+  --ease-out: cubic-bezier(.22, 1, .36, 1);
+  --ease-in-out: cubic-bezier(.65, 0, .35, 1);
+  --ease-spring: cubic-bezier(.34, 1.56, .64, 1);
+  --ease-in: cubic-bezier(.55, 0, 1, .45);
+}
 /* ===== Pulse, the interactive layer: a living backdrop, lit glass panels, and the new screens ===== */
 .fx { position: relative; }
 .fx-bg { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
@@ -36,8 +44,9 @@
 /* today's call */
 .fx-call { display: flex; flex-direction: column; justify-content: space-between; gap: 16px; }
 .fx-call .call-title { font-size: 32px; line-height: 1.05; margin-top: 8px; }
-.fx-scan { position: absolute !important; top: 0; bottom: 0; width: 120px; left: -160px; background: linear-gradient(90deg, transparent, rgba(255,255,255,.35), transparent); transform: skewX(-18deg); pointer-events: none; animation: fx-scan 5s ease-in-out 1.2s infinite; }
-@keyframes fx-scan { 0% { left: -160px; } 30%, 100% { left: 110%; } }
+/* one sweep of light when the card first appears, then stillness */
+.fx-scan { position: absolute !important; top: 0; bottom: 0; width: 120px; left: -160px; background: linear-gradient(90deg, transparent, rgba(255,255,255,.35), transparent); transform: translateX(0) skewX(-18deg); pointer-events: none; animation: fx-scan 1.6s var(--ease-in-out) .9s 1 both; }
+@keyframes fx-scan { from { transform: translateX(0) skewX(-18deg); } to { transform: translateX(calc(100vw + 320px)) skewX(-18deg); } }
 .zones { display: flex; gap: 4px; align-items: flex-end; height: 44px; }
 .zones span { flex: 1; border-radius: 4px; background: rgba(28,20,8,.18); }
 .zones span.hot { background: var(--on-accent); }
@@ -159,7 +168,7 @@
 .ft-c { position: absolute; top: 34px; left: 0; width: 104px; text-align: center; font-family: var(--display); font-weight: 700; font-size: 22px; }
 .ft-b { display: flex; gap: 6px; }
 .ft-done { color: var(--accent); font-size: 13px; }
-.fa-steam path { animation: fa-steam 2.4s ease-in-out infinite; opacity: 0; }
+.fa-steam path { animation: fa-steam 2.4s ease-in-out 3; opacity: 0; }
 @keyframes fa-steam { 0% { opacity: 0; transform: translateY(6px); } 40% { opacity: .8; } 100% { opacity: 0; transform: translateY(-10px); } }
 
 @media (max-width: 1100px) {
@@ -218,3 +227,49 @@
 .records-btn small { display: block; font-size: 11.5px; color: var(--text-muted); font-family: var(--pulse-font-metric); }
 .records-btn svg:last-child { color: var(--text-muted); }
 @media (max-width: 760px) { .greet.row-between { align-items: flex-start; } .journal-actions { width: 100%; justify-content: space-between; } .records-btn { flex: 1; } }
+
+
+/* ---------- micro-interactions ---------- */
+/* numbers: tabular digits, and a clear pop when they land or change */
+.num { font-variant-numeric: tabular-nums; display: inline-block; }
+.num.pop { animation: num-pop var(--dur-m) var(--ease-spring); }
+@keyframes num-pop { 0% { transform: scale(.94); } 60% { transform: scale(1.08); } 100% { transform: scale(1); } }
+
+/* clickable cards lift; the four tilt cards tilt instead */
+.fx .card.tap:not(.is-tilt), .fx .records-btn, .fx button.vitals { transition: transform var(--dur-s) var(--ease-out), box-shadow var(--dur-s) var(--ease-out), border-color var(--dur-s), background var(--dur-s); }
+@media (hover: hover) {
+  .fx .card.tap:not(.is-tilt):hover, .fx .records-btn:hover, .fx button.vitals:hover { transform: translateY(-4px); box-shadow: 0 10px 28px rgba(0,0,0,.38); }
+}
+.fx .card.tap:not(.is-tilt):focus-visible, .fx .records-btn:focus-visible { transform: translateY(-4px); }
+.fx .card.tap:active, .fx .records-btn:active { transform: translateY(-1px) scale(.99); transition-duration: var(--dur-xs); }
+
+/* sync chip: a moving label while it works, a check when done, a shake when it fails */
+.shimmer-text { background: linear-gradient(90deg, var(--text-muted) 0 38%, var(--text-primary) 50%, var(--text-muted) 62% 100%) 0 0 / 300% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: shimmer-sweep 1.8s linear infinite; }
+@keyframes shimmer-sweep { to { background-position: -150% 0; } }
+.source-pill.is-done { color: #70d4b5; border-color: rgba(112,212,181,.45); background: rgba(112,212,181,.1); }
+.pop-in { animation: pop-in var(--dur-m) var(--ease-spring) both; }
+@keyframes pop-in { from { transform: scale(.4) rotate(-45deg); opacity: 0; } }
+.shake { animation: shake 360ms var(--ease-out); }
+@keyframes shake { 0%, 100% { transform: none; } 15% { transform: translateX(-8px); } 35% { transform: translateX(8px); } 55% { transform: translateX(-5px); } 75% { transform: translateX(3px); } }
+
+/* toasts */
+.toasts { position: fixed; right: 16px; bottom: 16px; display: grid; gap: 8px; z-index: 300; pointer-events: none; }
+.toast-wrap { display: grid; grid-template-rows: 1fr; transition: grid-template-rows 200ms var(--ease-in) 180ms; }
+.toast-wrap.leaving { grid-template-rows: 0fr; }
+.toast { min-height: 0; overflow: hidden; pointer-events: auto; display: flex; align-items: center; gap: 14px; padding: 11px 10px 11px 16px; border-radius: 14px; background: var(--surface-2); border: 1px solid var(--border); color: var(--text-primary); font-size: 14px; box-shadow: 0 12px 32px rgba(0,0,0,.45); animation: toast-in 300ms var(--ease-spring) both; }
+.toast::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #70d4b5; flex: none; }
+.toast.is-error::before { background: #d98983; }
+.toast-wrap.leaving > .toast { animation: toast-out 200ms var(--ease-in) forwards; }
+.toast-x { font: inherit; font-size: 18px; line-height: 1; color: var(--text-muted); background: none; border: 0; padding: 2px 6px; cursor: pointer; border-radius: 8px; }
+.toast-x:hover { color: var(--text-primary); }
+@keyframes toast-in { from { opacity: 0; transform: translateY(20px) scale(.94); } }
+@keyframes toast-out { to { opacity: 0; transform: translateX(16px); } }
+@media (max-width: 760px) { .toasts { left: 16px; right: 16px; bottom: calc(88px + env(safe-area-inset-bottom)); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .num.pop, .pop-in, .shake, .toast, .toast-wrap.leaving > .toast { animation: none; }
+  .shake { outline: 2px solid #d98983; }
+  .shimmer-text { animation: none; background: none; color: var(--text-muted); }
+  .fx .card.tap:hover, .fx .records-btn:hover, .fx button.vitals:hover, .fx .card.tap:focus-visible { transform: none; }
+  *, *::before, *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; }
+}

@@ -9,6 +9,12 @@ import { motion, AnimatePresence } from "motion/react";
 if (typeof window !== "undefined") gsap.registerPlugin(Flip);
 const useIso = typeof window !== "undefined" ? useLayoutEffect : useEffect;
 export const reduced = () => typeof window !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+/** True only the first time a key is seen in this browser session: entrances play once, not on every visit back. */
+export const firstTime = (key: string) => { try { if (sessionStorage.getItem(key)) return false; sessionStorage.setItem(key, "1"); } catch { /* private mode */ } return true; };
+/** Numbers count up only while the app first loads; after that they just pop when they change. */
+let countsSettled = false;
+if (typeof window !== "undefined") setTimeout(() => { countsSettled = true; }, 2500);
+const pop = (el: HTMLElement) => { el.classList.remove("pop"); void el.offsetWidth; el.classList.add("pop"); };
 
 /* ---------------- a light that follows the pointer, and the slow grid ---------------- */
 export function Backdrop() {
@@ -35,10 +41,10 @@ export function useEntrance(dep: unknown) {
   const ref = useRef<HTMLDivElement>(null);
   useIso(() => {
     const el = ref.current;
-    if (!el || reduced()) return;
+    if (!el || reduced() || !firstTime(`pulse.enter.${String(dep)}`)) return;
     const ctx = gsap.context(() => {
-      gsap.from(":scope .card, :scope .fx-in, :scope .vitals .kpi, :scope .pr-hero", { y: 34, opacity: 0, scale: 0.97, duration: 0.8, stagger: 0.05, ease: "expo.out", clearProps: "transform,opacity" });
-      gsap.from(":scope .greet h1, :scope .subhead h1", { yPercent: 60, opacity: 0, duration: 0.8, ease: "expo.out" });
+      gsap.from(":scope .card, :scope .fx-in, :scope .vitals .kpi, :scope .pr-hero", { y: 14, opacity: 0, duration: 0.38, stagger: { each: 0.06, amount: Math.min(0.48, 0.06 * 8) }, ease: "power3.out", clearProps: "transform,opacity" });
+      gsap.from(":scope .greet h1, :scope .subhead h1", { y: 14, opacity: 0, duration: 0.38, ease: "power3.out", clearProps: "transform,opacity" });
     }, el);
     return () => ctx.revert();
   }, [dep]);
@@ -64,15 +70,18 @@ export function useTilt<T extends HTMLElement>() {
 /* ---------------- numbers that count up ---------------- */
 export function CountUp({ value, format = (v) => String(Math.round(v)), duration = 1.4 }: { value: number; format?: (v: number) => string; duration?: number }) {
   const ref = useRef<HTMLSpanElement>(null);
-  const last = useRef(0);
+  const last = useRef<number | null>(null);
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    if (reduced() || !Number.isFinite(value)) { el.textContent = format(value); return; }
-    const o = { v: last.current };
-    const t = gsap.to(o, { v: value, duration, ease: "expo.out", onUpdate: () => { el.textContent = format(o.v); } });
+    const first = last.current === null;
+    const prev = last.current;
     last.current = value;
-    return () => { t.kill(); };
+    if (reduced() || !Number.isFinite(value)) { el.textContent = format(value); return; }
+    if (!first || countsSettled) { el.textContent = format(value); if (!first && prev !== value) pop(el); return; }
+    const o = { v: 0 };
+    const t = gsap.to(o, { v: value, duration: Math.min(duration, 0.9), ease: "power3.out", onUpdate: () => { el.textContent = format(o.v); }, onComplete: () => pop(el) });
+    return () => { t.kill(); el.textContent = format(value); };
   }, [value]); // eslint-disable-line react-hooks/exhaustive-deps
   return <span ref={ref} className="num">{format(0)}</span>;
 }
@@ -93,8 +102,8 @@ export function Reactor({ score, level, color, parts, size = 240, children }: { 
     const tl = gsap.timeline();
     tl.fromTo(g, { attr: { "stroke-dashoffset": C } }, { attr: { "stroke-dashoffset": C * (1 - v / 100) }, duration: 1.8, ease: "power4.out" }, 0.2);
     arcs.forEach((a, i) => tl.fromTo(a, { attr: { "stroke-dasharray": `0 ${rings[i].c}` } }, { attr: { "stroke-dasharray": `${rings[i].len} ${rings[i].c}` }, duration: 1.3, ease: "power3.out" }, 0.5 + i * 0.12));
-    const spin = gsap.to(el.querySelector(".rx-ticks"), { rotation: 360, svgOrigin: "140 140", duration: 120, ease: "none", repeat: -1 });
-    return () => { tl.kill(); spin.kill(); };
+    tl.from(el.querySelector(".rx-ticks"), { rotation: -40, svgOrigin: "140 140", duration: 1.6, ease: "power3.out" }, 0);
+    return () => { tl.kill(); };
   }, [v]); // eslint-disable-line react-hooks/exhaustive-deps
   const ticks = useMemo(() => Array.from({ length: 60 }, (_, i) => { const a = (i / 60) * Math.PI * 2, r1 = 132, r2 = i % 5 ? 127 : 121; return { x1: 140 + Math.cos(a) * r1, y1: 140 + Math.sin(a) * r1, x2: 140 + Math.cos(a) * r2, y2: 140 + Math.sin(a) * r2, major: !(i % 5) }; }), []);
   return (
@@ -316,6 +325,7 @@ export function Roll({ text }: { text: string }) {
 
 /* ---------------- one lap at a pace ---------------- */
 export function LapRunner({ lapS }: { lapS: number }) {
+  const [run, setRun] = useState(0);
   const dot = useRef<SVGCircleElement>(null), trail = useRef<SVGRectElement>(null), clock = useRef<HTMLSpanElement>(null);
   useEffect(() => {
     const st = { t: 0 };
@@ -323,12 +333,12 @@ export function LapRunner({ lapS }: { lapS: number }) {
     const pt = (t: number) => { const a = t * Math.PI * 2 - Math.PI / 2, sx = Math.cos(a); return [200 + Math.sign(sx) * 180 * Math.pow(Math.abs(sx), 0.35), 115 + 95 * Math.sin(a)]; };
     const draw = () => { const [x, y] = pt(st.t); dot.current?.setAttribute("cx", String(x)); dot.current?.setAttribute("cy", String(y)); trail.current?.setAttribute("stroke-dasharray", `${st.t * 1000} 1000`); if (clock.current) clock.current.textContent = `${fmt(st.t * lapS)} of ${fmt(lapS)}`; };
     if (reduced()) { st.t = 1; draw(); return; }
-    const tw = gsap.to(st, { t: 1, duration: Math.max(3, lapS / 20), ease: "none", repeat: -1, onUpdate: draw });
+    const tw = gsap.to(st, { t: 1, duration: Math.max(3, lapS / 20), ease: "none", onUpdate: draw });
     return () => { tw.kill(); };
-  }, [lapS]);
+  }, [lapS, run]);
   return (
     <div className="lap">
-      <div className="lap-clock mono"><span ref={clock} /> <span className="muted">(shown 20× faster)</span></div>
+      <div className="lap-clock mono"><span ref={clock} /> <span className="muted">(shown 20× faster)</span> <button type="button" className="link-btn" onClick={() => setRun((r) => r + 1)}>Replay</button></div>
       <svg viewBox="0 0 400 230" aria-hidden="true">
         <rect x="20" y="20" width="360" height="190" rx="95" fill="none" stroke="#232633" strokeWidth="26" />
         <rect x="20" y="20" width="360" height="190" rx="95" fill="none" stroke="#2f3342" strokeWidth="1" strokeDasharray="4 6" />
