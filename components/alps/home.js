@@ -1534,10 +1534,10 @@ function paintLink() {
       : demo
         ? "Sample data"
         : ds.source === "csv"
-          ? small()
+          ? innerWidth <= 1240
             ? "Imported"
             : `Imported ${when}`
-          : small()
+          : innerWidth <= 1240
             ? "Synced"
             : `Synced ${when}`;
   $("#dd-src").textContent = demo
@@ -1826,9 +1826,11 @@ addEventListener(
 D.documentElement.addEventListener("pointerleave", () => {
   ptr.on = 0;
 });
-if (innerWidth <= 760) $(".days").append($("#now"));
+if (innerWidth <= 1240) $(".days").append($("#now"));
+/* On small screens the menu sits at the bottom, where an open panel needs the room. Same query as in alps.css. */
+const dock = matchMedia("(max-width: 680px), (max-width: 940px) and (min-height: 561px)");
 const bub = $$("[data-glass]").map((el, i) => {
-  const b = { el, i, a: 0, goal: 1, press: 0, s: 0, sv: 0, hold: false, home: el.closest("#home") !== null };
+  const b = { el, i, a: 0, goal: 1, press: 0, s: 0, sv: 0, hold: false, home: el.closest("#home") !== null, tabs: el.id === "tabs" };
   el.addEventListener("pointerdown", () => {
     b.hold = true;
     b.sv -= 1.2;
@@ -1849,7 +1851,7 @@ const shell = $("#shell"),
 function stir(dt, t) {
   const out = [];
   for (const b of bub) {
-    const show = b.home ? (st.view === "home" ? b.goal : 0) : b.goal;
+    const show = b.home || (b.tabs && dock.matches) ? (st.view === "home" ? b.goal : 0) : b.goal;
     b.a += (show - b.a) * (RM ? 1 : 1 - Math.exp(-dt * (show ? 7 : 16)));
     if (b.a < 0.005) {
       if (!b.off) {
@@ -1965,7 +1967,7 @@ function frame(ts) {
 }
 
 /* ---------------- a bubble opens into a panel ---------------- */
-const SHEETS = ["ready", "trend", "form", "week", "race", "year", "journal", "fuel", "sky", "act", "log", "data"];
+const SHEETS = ["ready", "trend", "form", "week", "race", "year", "journal", "fuel", "sky", "act", "log", "data", "pages"];
 let opener = null,
   back = null,
   ro = null;
@@ -1975,7 +1977,7 @@ function target(v) {
   const w = innerWidth,
     h = innerHeight,
     s = small(),
-    narrow = { sky: 460, log: 520, data: 520, act: 520, ready: 520 }[v],
+    narrow = { sky: 460, log: 520, data: 520, act: 520, ready: 520, pages: 560 }[v],
     W0 = s ? w - 16 : Math.min(narrow || 680, w - 48),
     top = s ? 66 : 84,
     bot = s ? 8 : 24,
@@ -2099,7 +2101,7 @@ function closeSheet(all) {
     gsap.to(box, { a: 0, duration: 0.16, delay: 0.3, onComplete: done });
   }
   if (W) gsap.to(W.look, { pan: 0, lift: 0, duration: RM ? 0 : 1.2, ease: "power3.inOut" });
-  setTimeout(() => o.focus({ preventScroll: true }), RM ? 0 : 60);
+  setTimeout(() => from.focus({ preventScroll: true }), RM ? 0 : 60);
 }
 const timerKeep = () => {};
 $("#close").addEventListener("click", () => closeSheet());

@@ -12,7 +12,7 @@ A responsive Garmin dashboard for laptop and phone (installable as a home-screen
 
 ## What's inside (`/details`)
 
-The full dashboard with every table, chart and setting. Old links such as `/#training` still open the right screen.
+The full dashboard with every table, chart and setting. The menu on the valley leads to each screen, and "All pages" lists them all. Old links such as `/#training` still open the right screen.
 
 | Tab | Highlights |
 |---|---|

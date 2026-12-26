@@ -5,6 +5,13 @@ export const MARKUP = `
 
 <header class="top">
   <div class="brand"><svg viewBox="8 20 106 104" width="34" height="34" aria-hidden="true"><g fill="currentColor"><path d="M12 72 L36 32 Q40 25 49 25 H91 Q111 25 111 45 Q111 65 91 65 H58 L43 81 H21 L43 56 H88 Q94 56 94 46 Q94 36 88 36 H51 Q47 36 44 41 L27 72 Z"/><path d="M55 70 H88 Q108 70 108 88 Q108 106 88 106 H61 L47 120 H25 L52 93 H85 Q92 93 92 87 Q92 81 85 81 H45 Z"/></g></svg><b>PULSE</b></div>
+  <nav class="tabs" id="tabs" data-glass="pill" aria-label="Pages">
+    <a href="/" aria-current="page"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg>Today</a>
+    <a href="/details#journal"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/></svg>Journal</a>
+    <a href="/details#body"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-9M15 6h6v6"/></svg>Body</a>
+    <a href="/details#fuel"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c1 4 6 6 6 11a6 6 0 0 1-12 0c0-2 1-4 2-5 0 2 1 3 2 3 1-3 0-6 2-9z"/></svg>Fuel</a>
+    <button data-open="pages"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5h5v5H5zM14 5h5v5h-5zM5 14h5v5H5zM14 14h5v5h-5z"/></svg>All pages</button>
+  </nav>
   <div class="clockbox"><button class="g clockb" id="b-clock" data-glass="pill" data-open="sky" aria-label="Time of day in the valley"><svg id="clock-ic" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"></svg><b id="clock-t"></b><span id="clock-s"></span></button><button class="g" id="now" data-glass="pill" hidden>Back to now</button></div>
   <div class="acts"><button class="g ic" data-glass="round" data-open="log" aria-label="Log a session"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button><button class="g" data-glass="pill" data-open="data" id="src">Sample data</button></div>
 </header>
@@ -33,6 +40,10 @@ export const MARKUP = `
 <div id="shell" hidden>
 <button id="close" aria-label="Close panel"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>
 <div id="scroll">
+<section class="sheet" data-s="pages" aria-labelledby="pg-h" hidden>
+  <h2 tabindex="-1" id="pg-h">All pages</h2>
+  <ul class="pages"><li><a href="/details#journal"><b>Journal</b><span>Every session, with filters and a sortable table</span></a></li><li><a href="/details#body"><b>Body</b><span>Load, recovery and the year at a glance</span></a></li><li><a href="/details#fuel"><b>Fuel</b><span>Recipes and places to eat</span></a></li><li><a href="/details#load"><b>Training load</b><span>Fitness, fatigue, pace and heart rate zones</span></a></li><li><a href="/details#recovery"><b>Recovery</b><span>HRV, sleep, stress and Body Battery</span></a></li><li><a href="/details#readiness"><b>Readiness</b><span>What’s behind today’s score</span></a></li><li><a href="/details#year"><b>Year</b><span>This year against the others</span></a></li><li><a href="/details#records"><b>Records</b><span>Your bests and when you broke them</span></a></li><li><a href="/details#allrecords"><b>All records</b><span>The full record history</span></a></li><li><a href="/details#gear"><b>Shoes</b><span>Distance on each pair</span></a></li><li><a href="/details#today"><b>Classic Today</b><span>The earlier start page</span></a></li><li><a href="/details#settings"><b>Settings</b><span>Body profile, backups and Garmin sync</span></a></li></ul></section>
+
 <section class="sheet" data-s="ready" aria-labelledby="ready-h" hidden><h2 tabindex="-1" id="ready-h"></h2><p id="ready-p"></p><ul class="parts" id="parts"></ul><p class="small">An estimate from form, HRV, sleep and resting heart rate. It is not Garmin’s own score.</p></section>
 
 <section class="sheet" data-s="trend" aria-labelledby="trend-h" hidden><h2 tabindex="-1" id="trend-h"></h2><p id="trend-p"></p><div class="row" id="trend-pick" role="group" aria-label="Measure"></div><div class="chart" id="trend-chart"></div><div class="row" id="ranges" role="group" aria-label="Range"></div><p class="more"><a href="/details#recovery">All recovery charts</a></p></section>

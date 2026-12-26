@@ -162,6 +162,8 @@ export default function Dashboard() {
   }, [data, doSync]);
 
   const go = (t: Tab) => { setTab(t); window.scrollTo({ top: 0 }); };
+  /** Menu entries. Today is the valley, on its own page. */
+  const open = (t: MainTab) => { if (t === "today") window.location.href = "/"; else go(t); };
   const retry = () => {
     const secret = getSecret();
     if (secret) doSync(secret, data?.source === "garmin" ? 14 : 180).catch(() => {});
@@ -184,7 +186,7 @@ export default function Dashboard() {
         </a>
         <nav className="tabs" role="tablist" aria-label="Sections">
           {NAV.map((n) => (
-            <button key={n.id} id={`tab-${n.id}`} className="tab" role="tab" aria-selected={PARENT[tab] === n.id} aria-controls="panel" onClick={() => go(n.id)}>{n.icon}{n.label}</button>
+            <button key={n.id} id={`tab-${n.id}`} className="tab" role="tab" aria-selected={PARENT[tab] === n.id} aria-controls="panel" onClick={() => open(n.id)}>{n.icon}{n.label}</button>
           ))}
         </nav>
         <div className="top-actions">
@@ -247,7 +249,7 @@ export default function Dashboard() {
       </main>
 
       <nav className="bottomnav" aria-label="Sections">
-        {NAV.slice(0, 2).map((n) => <button key={n.id} aria-current={PARENT[tab] === n.id ? "page" : undefined} onClick={() => go(n.id)}>{n.icon}{n.short}</button>)}
+        {NAV.slice(0, 2).map((n) => <button key={n.id} aria-current={PARENT[tab] === n.id ? "page" : undefined} onClick={() => open(n.id)}>{n.icon}{n.short}</button>)}
         <button className="log-fab" onClick={() => (data.source === "demo" ? setPane("sources") : setWorkout("new"))} aria-label="Log a gym session"><IconPlus size={24} /></button>
         {NAV.slice(2).map((n) => <button key={n.id} aria-current={PARENT[tab] === n.id ? "page" : undefined} onClick={() => go(n.id)}>{n.icon}{n.short}</button>)}
       </nav>
