@@ -12,18 +12,18 @@ import {
   PmcPoint, rolling, startOfWeek, today, WeekRow, ymd,
 } from "@/lib/metrics";
 
-const GRID = "#24252c";
-const AXIS = { stroke: "transparent", tickLine: false, tick: { fill: "#a3a5b0", fontSize: 11 } } as const;
+const GRID = "rgba(255,255,255,.13)";
+const AXIS = { stroke: "transparent", tickLine: false, tick: { fill: "rgba(255,255,255,.78)", fontSize: 11 } } as const;
 export const C = {
   fitness: "#79c4e8", // recovery blue — slot 1
   fatigue: "#d98983", // lavender
-  form: "#8d8c86",
+  form: "#c9d3e2",
   aqua: "#70d4b5",
   yellow: "#f1b95f",
   violet: "#d98983",
   orange: "#d98983",
 };
-const YEAR_COLORS = ["#5e5d66", "#d98983", "#79c4e8", "#f1b95f"]; // oldest → current (current = strongest)
+const YEAR_COLORS = ["#aab4c5", "#d98983", "#79c4e8", "#f1b95f"]; // oldest → current (current = strongest)
 
 function useWidth<T extends HTMLElement>() {
   const ref = useRef<T>(null);
@@ -53,7 +53,7 @@ function TT({ active, payload, label, title, rows }: any) {
     </div>
   );
 }
-const cursor = { stroke: "#5e5d58", strokeWidth: 1 };
+const cursor = { stroke: "rgba(255,255,255,.50)", strokeWidth: 1 };
 const barCursor = { fill: "rgba(255,255,255,0.04)" };
 
 export function Legend({ items }: { items: { label: string; color: string; kind?: "line" | "box" | "dash" }[] }) {
@@ -81,7 +81,7 @@ export function PmcChart({ data, height = 280 }: { data: PmcPoint[]; height?: nu
         <CartesianGrid stroke={GRID} vertical={false} />
         <XAxis dataKey="date" {...AXIS} tickFormatter={shortDate} minTickGap={40} />
         <YAxis {...AXIS} width={44} />
-        <ReferenceLine y={0} stroke="#3a3b40" />
+        <ReferenceLine y={0} stroke="rgba(255,255,255,.34)" />
         <Tooltip cursor={cursor} content={<TT title={(l: string) => fmtDate(l, { weekday: "short", day: "numeric", month: "short", year: "numeric" })}
           rows={(p: any) => {
             const d = p[0].payload as PmcPoint;
@@ -134,7 +134,7 @@ export function WeeklyBars({ data, metric, units, height = 260 }: { data: WeekRo
 }
 
 /* ---------- GitHub/Strava-style calendar heatmap ---------- */
-const HEAT = ["#222326", "#104281", "#1c5cab", "#2a78d6", "#5598e7", "#9ec5f4"];
+const HEAT = ["rgba(255,255,255,.10)", "#3d74a8", "#5593c9", "#79b4e4", "#a8d4f5", "#def1ff"];
 export function Heatmap({ acts, units, weeks = 53 }: { acts: Activity[]; units: Settings["units"]; weeks?: number }) {
   const [hover, setHover] = useState<string | null>(null);
   const { cells, months, byDay, maxV } = useMemo(() => {
@@ -176,8 +176,8 @@ export function Heatmap({ acts, units, weeks = 53 }: { acts: Activity[]; units: 
       </div>
       <div className="scroll-x" ref={(el) => { (wrapRef as any).current = el; if (el) el.scrollLeft = el.scrollWidth; }}>
         <svg className="heat" width={left + weeks * (size + gap)} height={top + 7 * (size + gap)} role="img" aria-label="Training calendar heatmap, minutes per day">
-          {months.map((m) => <text key={m.w + m.label} x={left + m.w * (size + gap)} y={10} fill="#8d8c86" fontSize={10}>{m.label}</text>)}
-          {["Mon", "", "Wed", "", "Fri", "", "Sun"].map((d, i) => d && <text key={d} x={0} y={top + i * (size + gap) + size / 2 + 3} fill="#8d8c86" fontSize={9}>{d}</text>)}
+          {months.map((m) => <text key={m.w + m.label} x={left + m.w * (size + gap)} y={10} fill="rgba(255,255,255,.78)" fontSize={10}>{m.label}</text>)}
+          {["Mon", "", "Wed", "", "Fri", "", "Sun"].map((d, i) => d && <text key={d} x={0} y={top + i * (size + gap) + size / 2 + 3} fill="rgba(255,255,255,.78)" fontSize={9}>{d}</text>)}
           {cells.map((c) => (
             <rect key={c.k} x={left + c.w * (size + gap)} y={top + c.d * (size + gap)} width={size} height={size} rx={3}
               fill={HEAT[level(c.v)]} stroke={hover === c.k ? "#f0efec" : "none"} strokeWidth={1.5}
@@ -209,21 +209,21 @@ export function Punchcard({ grid }: { grid: number[][] }) {
         <svg className="punch" width={left + 24 * cw} height={top + 7 * ch + 18} role="img" aria-label="Activities by weekday and hour">
           {grid.map((row, d) => (
             <g key={d}>
-              <text x={0} y={top + d * ch + ch / 2 + 4} fill="#8d8c86" fontSize={10}>{days[d]}</text>
+              <text x={0} y={top + d * ch + ch / 2 + 4} fill="rgba(255,255,255,.78)" fontSize={10}>{days[d]}</text>
               {row.map((v, hr) => {
                 const r = v ? 2.5 + Math.sqrt(v / max) * (Math.min(cw, ch) / 2 - 3) : 1.5;
                 const on = hover && hover[0] === d && hover[1] === hr;
                 return (
                   <g key={hr} onMouseEnter={() => setHover([d, hr])} onClick={() => setHover([d, hr])}>
                     <rect x={left + hr * cw} y={top + d * ch} width={cw} height={ch} fill="transparent" />
-                    <circle cx={left + hr * cw + cw / 2} cy={top + d * ch + ch / 2} r={r} fill={v ? C.fitness : "#2a2b30"}
+                    <circle cx={left + hr * cw + cw / 2} cy={top + d * ch + ch / 2} r={r} fill={v ? C.fitness : "rgba(255,255,255,.12)"}
                       fillOpacity={v ? 0.35 + 0.65 * (v / max) : 1} stroke={on ? "#f0efec" : "none"} strokeWidth={1.5} />
                   </g>
                 );
               })}
             </g>
           ))}
-          {[0, 6, 12, 18, 23].map((hr) => <text key={hr} x={left + hr * cw + cw / 2} y={top + 7 * ch + 12} fill="#8d8c86" fontSize={10} textAnchor="middle">{String(hr).padStart(2, "0")}h</text>)}
+          {[0, 6, 12, 18, 23].map((hr) => <text key={hr} x={left + hr * cw + cw / 2} y={top + 7 * ch + 12} fill="rgba(255,255,255,.78)" fontSize={10} textAnchor="middle">{String(hr).padStart(2, "0")}h</text>)}
         </svg>
       </div>
     </div>
@@ -299,14 +299,14 @@ export function YearRace({ data, units, goal, height = 280 }: { data: { years: s
           <CartesianGrid stroke={GRID} vertical={false} />
           <XAxis dataKey="label" {...AXIS} minTickGap={36} interval="preserveStartEnd" />
           <YAxis {...AXIS} width={48} tickFormatter={(v) => fmtInt(v)} />
-          {goal ? <ReferenceLine segment={[{ x: data.rows[0].label, y: 0 }, { x: data.rows[data.rows.length - 1].label, y: dist(goal, units) }]} stroke="#8d8c86" strokeDasharray="4 4" /> : null}
+          {goal ? <ReferenceLine segment={[{ x: data.rows[0].label, y: 0 }, { x: data.rows[data.rows.length - 1].label, y: dist(goal, units) }]} stroke="rgba(255,255,255,.78)" strokeDasharray="4 4" /> : null}
           <Tooltip cursor={cursor} content={<TT rows={(p: any) => p.filter((x: any) => x.value !== null).reverse().map((x: any) => ({ name: x.name, value: `${fmtInt(x.value)} ${units}`, color: x.color, line: true }))} />} />
           {data.years.map((y, i) => (
             <Line key={y} dataKey={y} name={y} stroke={colors[i]} strokeWidth={i === data.years.length - 1 ? 2.5 : 2} dot={false} isAnimationActive={false} connectNulls={false} />
           ))}
         </LineChart>
       </ResponsiveContainer>
-      <Legend items={[...data.years.map((y, i) => ({ label: y, color: colors[i], kind: "line" as const })), ...(goal ? [{ label: "Goal pace", color: "#8d8c86", kind: "dash" as const }] : [])]} />
+      <Legend items={[...data.years.map((y, i) => ({ label: y, color: colors[i], kind: "line" as const })), ...(goal ? [{ label: "Goal pace", color: "rgba(255,255,255,.78)", kind: "dash" as const }] : [])]} />
     </>
   );
 }
@@ -353,7 +353,7 @@ export function WellnessBars({ data, field, color, unit, height = 200, goal, tra
         <CartesianGrid stroke={GRID} vertical={false} />
         <XAxis dataKey="date" {...AXIS} tickFormatter={shortDate} minTickGap={40} />
         <YAxis {...AXIS} width={44} tickFormatter={(v) => (v >= 1000 ? `${Math.round(v / 1000)}k` : String(v))} />
-        {goal ? <ReferenceLine y={goal} stroke="#c3c2b7" strokeDasharray="4 4" /> : null}
+        {goal ? <ReferenceLine y={goal} stroke="rgba(255,255,255,.70)" strokeDasharray="4 4" /> : null}
         <Tooltip cursor={barCursor} content={<TT title={(l: string) => fmtDate(l, { weekday: "short", day: "numeric", month: "short" })}
           rows={(p: any) => [{ name: "Value", value: p[0].payload.v !== undefined ? `${(+p[0].payload.v).toLocaleString("en-US", { maximumFractionDigits: digits })} ${unit}` : "–", color }]} />} />
         <Bar dataKey="v" radius={[3, 3, 0, 0]} isAnimationActive={false}>

@@ -8,11 +8,11 @@ A responsive Garmin dashboard for laptop and phone (installable as a home-screen
 
 - `components/alps/`: `world.js` draws the landscape and the glass (three.js), `sky.js` works out sun and moon, `home.js` is the page logic, `markup.ts` the page itself.
 - `lib/store.ts` holds the saved data and Garmin sync that `/` and `/details` share. All numbers come from `lib/`, so both pages agree.
-- Terrain: Copernicus DEM GLO-30, © DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH 2014–2018, provided under Copernicus by the European Union and ESA; all rights reserved. Ground colour: contains modified Copernicus Sentinel data 2022.
+- Terrain, here and in `public/views/`: Copernicus DEM GLO-30, © DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH 2014–2018, provided under Copernicus by the European Union and ESA; all rights reserved. Ground colour: contains modified Copernicus Sentinel data 2022.
 
 ## What's inside (`/details`)
 
-The full dashboard with every table, chart and setting. The menu on the valley leads to each screen, and "All pages" lists them all. Old links such as `/#training` still open the right screen.
+The full dashboard with every table, chart and setting. The menu on the valley leads to each screen, and "All pages" lists them all (`lib/pages.ts`). Each screen has its own fixed view of the same mountains behind glass panels (`public/views/`, a wide and a tall picture per screen; styles in `app/glass.css`). Those pictures don't follow the clock. Old links such as `/#training` still open the right screen.
 
 | Tab | Highlights |
 |---|---|

@@ -22,7 +22,7 @@ function Timer({ minutes }: { minutes: number }) {
   return (
     <div className="ft">
       <svg viewBox="0 0 100 100" width="104" height="104" aria-hidden="true">
-        <circle cx="50" cy="50" r="44" fill="none" stroke="#1c1f29" strokeWidth="7" />
+        <circle cx="50" cy="50" r="44" fill="none" stroke="rgba(255,255,255,.14)" strokeWidth="7" />
         <circle cx="50" cy="50" r="44" fill="none" stroke="var(--accent)" strokeWidth="7" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={C * (1 - pct)} transform="rotate(-90 50 50)" style={{ transition: "stroke-dashoffset 1s linear", filter: "drop-shadow(0 0 6px rgba(241,185,95,.5))" }} />
       </svg>
       <div className="ft-c num" role="timer" aria-live="off">{Math.floor(left / 60)}:{String(left % 60).padStart(2, "0")}</div>
@@ -129,7 +129,6 @@ export function Fuel({ fuel }: { fuel: FuelFor }) {
   const others = RECIPES.filter((r) => r.id !== tonight.id);
   return (
     <div className="stack fu">
-      <div className="greet"><h1>Fuel</h1><div className="muted">Quick meals for your training, and places to eat well</div></div>
 
       <section className="card fu-hero" aria-labelledby="fu-tonight">
         <div className="fu-hero-art"><FoodArt art={tonight.art} size={300} /></div>

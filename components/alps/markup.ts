@@ -1,3 +1,5 @@
+import { PAGES } from "@/lib/pages";
+
 /** The page itself. home.js fills it in and brings it to life. */
 export const MARKUP = `
 <canvas id="world" aria-hidden="true"></canvas>
@@ -42,7 +44,7 @@ export const MARKUP = `
 <div id="scroll">
 <section class="sheet" data-s="pages" aria-labelledby="pg-h" hidden>
   <h2 tabindex="-1" id="pg-h">All pages</h2>
-  <ul class="pages"><li><a href="/details#journal"><b>Journal</b><span>Every session, with filters and a sortable table</span></a></li><li><a href="/details#body"><b>Body</b><span>Load, recovery and the year at a glance</span></a></li><li><a href="/details#fuel"><b>Fuel</b><span>Recipes and places to eat</span></a></li><li><a href="/details#load"><b>Training load</b><span>Fitness, fatigue, pace and heart rate zones</span></a></li><li><a href="/details#recovery"><b>Recovery</b><span>HRV, sleep, stress and Body Battery</span></a></li><li><a href="/details#readiness"><b>Readiness</b><span>What’s behind today’s score</span></a></li><li><a href="/details#year"><b>Year</b><span>This year against the others</span></a></li><li><a href="/details#records"><b>Records</b><span>Your bests and when you broke them</span></a></li><li><a href="/details#allrecords"><b>All records</b><span>The full record history</span></a></li><li><a href="/details#gear"><b>Shoes</b><span>Distance on each pair</span></a></li><li><a href="/details#today"><b>Classic Today</b><span>The earlier start page</span></a></li><li><a href="/details#settings"><b>Settings</b><span>Body profile, backups and Garmin sync</span></a></li></ul></section>
+  <ul class="pages">${PAGES.map((p) => `<li><a href="/details#${p.id}"><b>${p.title}</b><span>${p.note}</span></a></li>`).join("")}</ul></section>
 
 <section class="sheet" data-s="ready" aria-labelledby="ready-h" hidden><h2 tabindex="-1" id="ready-h"></h2><p id="ready-p"></p><ul class="parts" id="parts"></ul><p class="small">An estimate from form, HRV, sleep and resting heart rate. It is not Garmin’s own score.</p></section>
 

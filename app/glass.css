@@ -1,0 +1,695 @@
+/* The pages behind the valley: a view of the same mountains, with everything on glass.
+   Loaded last, on top of globals.css and fx.css. */
+
+/* ---------- the view ---------- */
+.view {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background: linear-gradient(#2d4a72, #16243c);
+}
+.view-layer {
+  position: absolute;
+  inset: -20px;
+}
+.view img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transform: scale(1.05);
+  transition:
+    opacity 0.9s ease,
+    transform 2.4s var(--ease-out);
+}
+.view img.in {
+  opacity: 1;
+  transform: none;
+}
+.view-shade {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(76% 78% at 0 22%, rgb(8 16 34 / 0.6), rgb(8 16 34 / 0.48) 45%, transparent), linear-gradient(transparent 40%, rgb(8 16 34 / 0.35));
+}
+@media (max-aspect-ratio: 4/5) {
+  .view-shade {
+    background: linear-gradient(rgb(8 16 34 / 0.12), rgb(8 16 34 / 0.52) 19%, rgb(8 16 34 / 0.52) 31%, rgb(8 16 34 / 0.24) 50%, rgb(8 16 34 / 0.35));
+  }
+}
+.view-dim {
+  position: absolute;
+  inset: 0;
+  background: rgb(10 20 40 / 0.42);
+  opacity: 0;
+}
+
+/* ---------- header and menu, same as on the valley ---------- */
+.shell {
+  --pad: clamp(14px, 2.4vw, 32px);
+  padding: 0 var(--pad) 48px;
+}
+.fx > .topbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  gap: 10px;
+  margin: 0;
+  padding: max(16px, env(safe-area-inset-top)) 0 12px;
+  background: none;
+  border: 0;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+/* once the page has scrolled, what passes under the header blurs away */
+.fx > .topbar::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0 calc(-1 * var(--pad)) -18px;
+  background: rgb(14 24 44 / 0.5);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  -webkit-mask-image: linear-gradient(#000 66%, transparent);
+  mask-image: linear-gradient(#000 66%, transparent);
+  opacity: 0;
+  transition: opacity 0.3s;
+  pointer-events: none;
+}
+.scrolled .fx > .topbar::before {
+  opacity: 1;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: inherit;
+  text-decoration: none;
+  font-size: 18px;
+  letter-spacing: 0.08em;
+}
+.tabs,
+.top-actions .btn,
+.source-pill {
+  min-height: 46px;
+  border: 0;
+  border-radius: 999px;
+  background: rgb(24 38 62 / 0.5);
+  -webkit-backdrop-filter: blur(18px) saturate(1.4);
+  backdrop-filter: blur(18px) saturate(1.4);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.36);
+}
+.tabs {
+  display: flex;
+  align-items: center;
+  padding: 0 5px;
+  margin-left: 14px;
+}
+.tabs a,
+.tabs button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 38px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: inherit;
+  text-decoration: none;
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.tabs svg {
+  display: none;
+}
+.tabs [aria-current] {
+  background: rgb(255 255 255 / 0.24);
+}
+.top-actions {
+  gap: 10px;
+}
+.top-actions .btn.icon-btn {
+  width: 46px;
+  padding: 0;
+  justify-content: center;
+}
+.source-pill {
+  padding: 0 18px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+.source-pill.is-done {
+  background: rgb(24 72 66 / 0.6);
+}
+.source-pill.is-error {
+  background: rgb(96 30 34 / 0.7);
+}
+
+/* ---------- title over the view ---------- */
+.page-head {
+  position: relative;
+  z-index: 1;
+  padding: clamp(30px, 12vh, 130px) 0 clamp(14px, 3vh, 30px);
+  text-shadow:
+    0 0 3px rgb(6 14 30 / 0.4),
+    0 0 18px rgb(6 14 30 / 0.6);
+}
+.page-head h1 {
+  margin: 0;
+  font-size: clamp(38px, 5.4vw, 78px);
+  line-height: 1;
+  font-weight: 600;
+  letter-spacing: -0.04em;
+}
+.page-head p {
+  margin: 12px 0 0;
+  font-size: clamp(15px, 1.3vw, 18px);
+  font-weight: 500;
+}
+.back {
+  color: var(--text-primary);
+  font-weight: 600;
+  min-height: 44px;
+}
+
+/* ---------- glass ---------- */
+.fx .card:not(.call-card),
+.fx .vitals .kpi,
+.fx .call-card,
+.pr-hero,
+.banner {
+  background: var(--glass);
+  border: 0;
+  -webkit-backdrop-filter: blur(20px) saturate(1.35);
+  backdrop-filter: blur(20px) saturate(1.35);
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.24),
+    inset 0 1px 0 rgb(255 255 255 / 0.2),
+    0 14px 40px rgb(4 10 24 / 0.22);
+}
+.card,
+.pr-hero {
+  border-radius: 30px;
+  padding: 22px 24px;
+}
+.fx .vitals .kpi {
+  border-radius: 28px;
+  padding: 18px 20px;
+}
+.fx .card::before {
+  background: radial-gradient(420px circle at var(--mx, -500px) var(--my, -500px), rgb(255 255 255 / 0.1), transparent 55%);
+}
+.fx .tap.card:not(.call-card):hover {
+  background: rgb(30 46 76 / 0.6);
+}
+.banner {
+  border-radius: 26px;
+  padding: 14px 16px 14px 22px;
+  margin: 8px 0 18px;
+  font-size: 15px;
+}
+.is-demo .card {
+  border-color: transparent;
+}
+.is-demo .card::after {
+  color: rgb(255 255 255 / 0.05);
+}
+/* today's call and the headline record keep their colour, as light in the glass */
+.fx .call-card,
+.pr-hero {
+  color: var(--text-primary);
+  background: linear-gradient(150deg, color-mix(in srgb, var(--tone, #f1b95f) 34%, transparent), transparent 70%), var(--glass);
+}
+.call-card .eyebrow,
+.pr-hero .eyebrow,
+.pr-hero-sub {
+  color: var(--text-primary);
+  opacity: 0.9;
+}
+.call-detail {
+  opacity: 0.95;
+}
+.zones span {
+  background: rgb(255 255 255 / 0.2);
+}
+.zones span.hot {
+  background: var(--tone, var(--accent));
+}
+.zl {
+  opacity: 0.9;
+}
+
+/* ---------- type ---------- */
+.card h2 {
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+  text-transform: none;
+  color: var(--text-primary);
+}
+.eyebrow,
+.section h4,
+.danger-zone h4,
+.suggest .k,
+.ready-card .lvl {
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 14px;
+}
+.card .hint,
+.scope,
+.legend,
+.note,
+.small,
+.kpi .label,
+.kpi .delta,
+.act-sub,
+.card .readout,
+.rec .label,
+.rec .sub {
+  font-size: 13px;
+}
+.tbl {
+  font-size: 14px !important;
+}
+
+/* ---------- controls ---------- */
+.btn,
+.sp,
+.seg,
+.search,
+.sport-select,
+.field input,
+.field select {
+  border-radius: 999px;
+}
+.btn {
+  min-height: 44px;
+  padding: 0 17px;
+  font-weight: 600;
+}
+.btn.sm {
+  min-height: 38px;
+  padding: 0 14px;
+}
+.btn.icon-btn {
+  width: 44px;
+  padding: 0;
+  justify-content: center;
+}
+.btn.primary,
+.btn.primary:hover {
+  background: #f7f6f3;
+  border-color: transparent;
+  color: #0d0e12;
+}
+.btn.danger {
+  color: #ffb3ad;
+}
+.fx > .filters .seg,
+.fx > .filters .sport-select {
+  background: rgb(24 38 62 / 0.5);
+  border: 0;
+  -webkit-backdrop-filter: blur(18px) saturate(1.4);
+  backdrop-filter: blur(18px) saturate(1.4);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.3);
+}
+.filters {
+  margin: 0 0 18px;
+}
+main.no-filters {
+  margin-top: 0;
+}
+.seg button,
+.sp button {
+  min-height: 38px;
+  padding: 0 14px;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+.seg button[aria-pressed="true"] {
+  background: #f7f6f3;
+  color: #0d0e12;
+}
+.sp-ind {
+  border-radius: 999px;
+  background: #f7f6f3;
+  box-shadow: none;
+}
+.sp button[aria-pressed="true"] {
+  color: #0d0e12;
+}
+.search,
+.field input,
+.field select {
+  min-height: 46px;
+  padding: 0 18px;
+  background: rgb(8 16 34 / 0.34);
+}
+.search {
+  width: 290px;
+  max-width: 100%;
+}
+.rec.empty-rec {
+  opacity: 0.8;
+}
+.field select option,
+.sport-select option {
+  background: #18243a;
+}
+.chip {
+  color: var(--text-primary);
+}
+.chip[aria-pressed="true"] {
+  background: #f7f6f3;
+  border-color: transparent;
+  color: #0d0e12;
+}
+.chip.static.mini {
+  font-size: 12px;
+}
+
+/* ---------- things inside glass ---------- */
+button.card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+}
+.rl.num,
+.goal-figs.num {
+  display: flex;
+}
+@media (min-width: 761px) {
+  .show-sm,
+  .show-sm-grid {
+    display: none;
+  }
+}
+@media (max-width: 760px) {
+  .hide-sm {
+    display: none !important;
+  }
+}
+.kpi,
+.rec,
+.act,
+.predict,
+.fu-spot,
+.msg {
+  border-radius: 20px;
+}
+.act {
+  padding: 12px 14px;
+}
+.act:hover,
+.rec.click:hover,
+.predict:hover,
+.pr-row:hover {
+  background: rgb(255 255 255 / 0.16);
+  border-color: transparent;
+}
+.tbl th {
+  background: none;
+  position: static;
+}
+.records-btn {
+  min-height: 52px;
+  padding: 6px 18px 6px 7px;
+  border: 0;
+  border-radius: 999px;
+  background: rgb(24 38 62 / 0.5);
+  -webkit-backdrop-filter: blur(18px) saturate(1.4);
+  backdrop-filter: blur(18px) saturate(1.4);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.3);
+}
+.records-ic {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+}
+.journal-actions {
+  justify-content: space-between;
+}
+.journal-actions .seg {
+  background: rgb(24 38 62 / 0.5);
+  -webkit-backdrop-filter: blur(18px) saturate(1.4);
+  backdrop-filter: blur(18px) saturate(1.4);
+}
+.wb-close,
+.fu-x {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+}
+.wb-card,
+.wc-face,
+.toast,
+.tt,
+.fu-sheet,
+.modal {
+  border: 0;
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.24),
+    0 18px 50px rgb(4 10 24 / 0.4);
+}
+.wb-card,
+.toast,
+.tt {
+  background: var(--solid);
+}
+.wb-card,
+.wc-face {
+  border-radius: 24px;
+}
+.wc-front {
+  background: radial-gradient(120% 90% at 50% 0%, rgb(143 232 201 / 0.26), transparent 60%), rgb(24 38 62 / 0.86);
+}
+.wc-back {
+  background: rgb(24 38 62 / 0.96);
+}
+.wc-q {
+  color: #8fe8c9;
+  text-shadow: none;
+}
+.fs-tag {
+  color: #0d0e12;
+}
+.fs-knob {
+  border-color: #f7f6f3;
+}
+
+/* ---------- dialogs ---------- */
+.overlay,
+.fu-scrim {
+  background: rgb(6 12 26 / 0.5);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.modal,
+.fu-sheet {
+  background: rgb(20 32 56 / 0.78);
+  -webkit-backdrop-filter: blur(30px) saturate(1.4);
+  backdrop-filter: blur(30px) saturate(1.4);
+  border-radius: 34px;
+  padding: 26px;
+}
+.modal h3 {
+  font-size: 26px;
+  letter-spacing: -0.02em;
+}
+.pages {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.pages a,
+.pages button {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  width: 100%;
+  height: 100%;
+  padding: 14px 18px;
+  border: 0;
+  border-radius: 22px;
+  background: rgb(255 255 255 / 0.12);
+  color: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+.pages [aria-current] {
+  box-shadow: inset 0 0 0 2px #f7f6f3;
+}
+.pages b {
+  font-size: 17px;
+  font-weight: 600;
+}
+.pages span {
+  font-size: 14px;
+  line-height: 1.35;
+  color: var(--text-secondary);
+}
+:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 3px;
+}
+@media (hover: hover) {
+  .tabs a:hover,
+  .tabs button:hover,
+  .pages a:hover,
+  .pages button:hover {
+    background: rgb(255 255 255 / 0.2);
+  }
+  .top-actions .btn:hover,
+  button.source-pill:hover,
+  .records-btn:hover {
+    background: rgb(44 62 96 / 0.62);
+  }
+}
+
+@media (max-width: 1080px) {
+  .source-pill .pill-text {
+    max-width: 150px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+@media (max-width: 940px) {
+  .brand b {
+    display: none;
+  }
+  .tabs {
+    margin-left: 0;
+  }
+  .tabs a,
+  .tabs button {
+    padding: 0 10px;
+    font-size: 14px;
+  }
+}
+/* Small screens: the menu sits at the bottom, where the thumb is. Same query as in alps.css. */
+@media (max-width: 680px), (max-width: 940px) and (min-height: 561px) {
+  .tabs {
+    position: fixed;
+    z-index: 30;
+    left: 12px;
+    right: 12px;
+    bottom: calc(10px + env(safe-area-inset-bottom));
+    max-width: 560px;
+    margin: 0 auto;
+    padding: 5px;
+    border-radius: 30px;
+    background: rgb(24 38 62 / 0.72);
+  }
+  .tabs a,
+  .tabs button {
+    flex: 1;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    min-height: 50px;
+    padding: 0 2px;
+    border-radius: 25px;
+    font-size: 12px;
+  }
+  .tabs svg {
+    display: block;
+  }
+  .shell {
+    padding-bottom: calc(100px + env(safe-area-inset-bottom));
+  }
+}
+@media (max-width: 760px) {
+  .shell {
+    --pad: 12px;
+    padding-inline: var(--pad);
+  }
+  .fx > .topbar {
+    padding: max(10px, env(safe-area-inset-top)) 2px 8px;
+  }
+  .top-actions {
+    gap: 8px;
+  }
+  .tabs + .top-actions .btn.icon-btn {
+    width: 44px;
+    min-height: 44px;
+  }
+  .source-pill:not(.is-error) {
+    width: 44px;
+    min-height: 44px;
+    height: 44px;
+    border-radius: 50%;
+  }
+  .page-head {
+    padding: clamp(24px, 13vh, 120px) 4px 16px;
+  }
+  .page-head h1 {
+    font-size: 40px;
+  }
+  .page-head p {
+    margin-top: 8px;
+  }
+  .card,
+  .pr-hero {
+    border-radius: 26px;
+    padding: 18px;
+  }
+  .fx .card:not(.call-card),
+  .fx .vitals .kpi,
+  .fx .call-card,
+  .pr-hero {
+    -webkit-backdrop-filter: blur(14px) saturate(1.3);
+    backdrop-filter: blur(14px) saturate(1.3);
+  }
+  .fx .vitals .kpi {
+    border-radius: 24px;
+    padding: 14px 16px;
+  }
+  .pane-tabs {
+    display: flex;
+  }
+  .pane-tabs button {
+    flex: 1 0 auto;
+    padding: 0 8px;
+    font-size: 13px;
+    text-align: center;
+  }
+  .modal,
+  .fu-sheet {
+    border-radius: 30px 30px 0 0;
+    padding: 22px 18px calc(22px + env(safe-area-inset-bottom));
+  }
+  .pages {
+    gap: 8px;
+  }
+  .pages a,
+  .pages button {
+    padding: 12px 14px;
+  }
+}
+/* No blur here: the glass gets denser instead, so text stays readable. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root {
+    --glass: rgb(20 32 56 / 0.86);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .view img {
+    transform: none;
+    transition: none;
+  }
+}

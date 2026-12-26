@@ -6,6 +6,7 @@ const S = ({ size = 18, children, className }: P & { children: React.ReactNode }
     strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">{children}</svg>
 );
 
+export const IconGrid = (p: P) => <S {...p}><path d="M5 5h5v5H5zM14 5h5v5h-5zM5 14h5v5H5zM14 14h5v5h-5z" /></S>;
 export const IconHome = (p: P) => <S {...p}><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z" /></S>;
 export const IconTrend = (p: P) => <S {...p}><path d="M3 17l6-6 4 4 8-8" /><path d="M15 7h6v6" /></S>;
 export const IconList = (p: P) => <S {...p}><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" /></S>;

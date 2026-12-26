@@ -19,10 +19,11 @@ import {
 import type { ReadinessPart, Tone } from "@/lib/metrics";
 import { C, HBars, Heatmap, Legend, PaceTrend, PmcChart, Punchcard, Ring, WeeklyBars, WellnessBars, WellnessLine, YearRace } from "./charts";
 import {
-  IconAlert, IconBack, IconCheck, IconChevron, IconDownload, IconFlame, IconGear, IconHeart, IconHome, IconList, IconPlus, IconSync,
+  IconAlert, IconBack, IconCheck, IconChevron, IconDownload, IconFlame, IconGear, IconGrid, IconHeart, IconHome, IconList, IconPlus, IconSync,
   IconTrend, IconTrophy, IconUp, IconDown, IconUpload, IconX, SportIcon,
 } from "./icons";
 import Modal from "./Modal";
+import { PAGES } from "@/lib/pages";
 import { PulseSymbol } from "./PulseSymbol";
 import { Toasts, toast } from "./fx/Toasts";
 import { Backdrop, CountUp, FormScrub, LapRunner, Reactor, Roll, Spark, SpringPicker, WeekBars, YearRing, Zones, useEntrance, useTilt } from "./fx/widgets";
@@ -61,7 +62,7 @@ const TAB_FILTERS: Partial<Record<Tab, { range: boolean; sport: boolean }>> = {
   recovery: { range: true, sport: false },
   year: { range: true, sport: true },
 };
-const ZONE_COLORS = ["#5e5d66", "#79c4e8", "#70d4b5", "#f1b95f", "#d98983"]; // ordinal, labelled
+const ZONE_COLORS = ["#aab4c5", "#79c4e8", "#70d4b5", "#f1b95f", "#d98983"]; // ordinal, labelled
 const TONE_COLOR: Record<Tone, string> = { push: "#70d4b5", steady: "#79c4e8", easy: "#f1b95f", rest: "#d98983" };
 
 type SyncState = { state: "idle" | "running" | "ok" | "error"; error?: string; justDone?: boolean; attempt?: number };
@@ -161,9 +162,8 @@ export default function Dashboard() {
     doSync(secret, data.source === "garmin" ? 14 : 180).catch(() => { /* shown in the status chip */ });
   }, [data, doSync]);
 
+  const [pages, setPages] = useState(false);
   const go = (t: Tab) => { setTab(t); window.scrollTo({ top: 0 }); };
-  /** Menu entries. Today is the valley, on its own page. */
-  const open = (t: MainTab) => { if (t === "today") window.location.href = "/"; else go(t); };
   const retry = () => {
     const secret = getSecret();
     if (secret) doSync(secret, data?.source === "garmin" ? 14 : 180).catch(() => {});
@@ -176,25 +176,27 @@ export default function Dashboard() {
 
   return (
     <div className={`shell fx ${data.source === "demo" ? "is-demo" : ""}`}>
-      <Backdrop />
+      <Backdrop view={tab === "allrecords" ? "records" : tab} />
       <Toasts />
       <header className="topbar">
-        <a className="brand" href="/" aria-label="Back to the valley" style={{ color: "inherit", textDecoration: "none" }}>
-          <IconBack size={18} />
-          <div className="brand-mark"><PulseSymbol size={34} /></div>
-          <div className="brand-word">PULSE<small>Back to the valley</small></div>
-        </a>
-        <nav className="tabs" role="tablist" aria-label="Sections">
-          {NAV.map((n) => (
-            <button key={n.id} id={`tab-${n.id}`} className="tab" role="tab" aria-selected={PARENT[tab] === n.id} aria-controls="panel" onClick={() => open(n.id)}>{n.icon}{n.label}</button>
-          ))}
+        <a className="brand" href="/" aria-label="PULSE, back to the valley"><PulseSymbol size={34} /><b>PULSE</b></a>
+        <nav className="tabs" id="tabs" aria-label="Pages">
+          <a href="/"><IconHome size={20} />Today</a>
+          {NAV.map((n) => <button key={n.id} aria-current={PARENT[tab] === n.id && tab !== "today" ? "page" : undefined} onClick={() => go(n.id)}>{n.icon}{n.label}</button>)}
+          <button onClick={() => setPages(true)} aria-haspopup="dialog"><IconGrid size={20} />All pages</button>
         </nav>
         <div className="top-actions">
-          <button className="btn primary hide-sm" onClick={() => setWorkout("new")} disabled={data.source === "demo"} title={data.source === "demo" ? "Load your own data first" : "Log a gym workout"} aria-label="Log gym workout"><IconPlus size={16} /><span className="hide-md">Log session</span></button>
+          <button className="btn icon-btn" onClick={() => (data.source === "demo" ? setPane("sources") : setWorkout("new"))} aria-label="Log a gym session" title="Log a gym session"><IconPlus size={20} /></button>
           <SyncChip data={data} sync={sync} onRetry={retry} onOpen={() => setPane("sources")} />
-          <button className="btn icon-btn" onClick={() => setPane("sources")} aria-label="Data and settings" title="Data & settings"><IconGear size={18} /></button>
+          <button className="btn icon-btn" onClick={() => setPane("sources")} aria-label="Data and settings" title="Data & settings"><IconGear size={20} /></button>
         </div>
       </header>
+
+      <div className="page-head">
+        {tab !== PARENT[tab] && tab !== "readiness" && <button className="back" onClick={() => go(up(tab))}><IconBack size={18} />{TAB_TITLE[up(tab)]}</button>}
+        <h1>{tab === "today" ? greeting() : TAB_TITLE[tab]}</h1>
+        <p>{tab === "today" ? fmtDate(ymd(today()), { weekday: "long", day: "numeric", month: "long" }) : tab === "journal" ? `${fmtInt(data.activities.length)} sessions` : tab === "records" ? `${prHistory(data.activities).length} records set so far` : PAGES.find((p) => p.id === tab)?.note}</p>
+      </div>
 
       {data.source === "demo" && (apiReady ? (
         <form className="banner" onSubmit={(e) => { e.preventDefault(); doSync(bannerPw, 365).catch(() => {}); }}>
@@ -238,21 +240,19 @@ export default function Dashboard() {
         </div>
       )}
 
-      <main id="panel" role="tabpanel" aria-labelledby={`tab-${PARENT[tab]}`} className={filters ? "" : "no-filters"}>
-        {tab !== PARENT[tab] && (
-          <div className="subhead">
-            <button className="back" onClick={() => go(up(tab))}><IconBack size={18} />{TAB_TITLE[up(tab)]}</button>
-            <h1>{TAB_TITLE[tab]}</h1>
-          </div>
-        )}
+      <main id="panel" className={filters ? "" : "no-filters"}>
         <Views tab={tab} data={data} settings={settings} range={range} sport={sport} onSelect={setSelected} go={go} openData={() => setPane("sources")} setData={setData} />
       </main>
 
-      <nav className="bottomnav" aria-label="Sections">
-        {NAV.slice(0, 2).map((n) => <button key={n.id} aria-current={PARENT[tab] === n.id ? "page" : undefined} onClick={() => open(n.id)}>{n.icon}{n.short}</button>)}
-        <button className="log-fab" onClick={() => (data.source === "demo" ? setPane("sources") : setWorkout("new"))} aria-label="Log a gym session"><IconPlus size={24} /></button>
-        {NAV.slice(2).map((n) => <button key={n.id} aria-current={PARENT[tab] === n.id ? "page" : undefined} onClick={() => go(n.id)}>{n.icon}{n.short}</button>)}
-      </nav>
+      {pages && (
+        <Modal labelledBy="pages-title" onClose={() => setPages(false)}>
+          <div className="modal-head"><h3 id="pages-title">All pages</h3><button className="btn icon-btn ghost" onClick={() => setPages(false)} aria-label="Close"><IconX /></button></div>
+          <ul className="pages">
+            <li><a href="/"><b>The valley</b><span>Today, over the mountains</span></a></li>
+            {PAGES.map((p) => <li key={p.id}><button aria-current={p.id === tab ? "page" : undefined} onClick={() => { setPages(false); if (p.id === "settings") setPane("prefs"); else go(p.id); }}><b>{p.title}</b><span>{p.note}</span></button></li>)}
+          </ul>
+        </Modal>
+      )}
 
       {pane && <DataModal pane={pane} setPane={setPane} data={data} setData={setData} settings={settings} setSettings={setSettings} sync={sync} doSync={doSync} onClose={() => setPane(null)} />}
       {selected && (
@@ -276,12 +276,12 @@ export default function Dashboard() {
   );
 }
 
-const NAV: { id: MainTab; label: string; short: string; icon: React.ReactNode }[] = [
-  { id: "today", label: "Today", short: "Today", icon: <IconHome size={20} /> },
-  { id: "journal", label: "Journal", short: "Journal", icon: <IconList size={20} /> },
-  { id: "body", label: "Body", short: "Body", icon: <IconTrend size={20} /> },
-  { id: "fuel", label: "Fuel", short: "Fuel", icon: <IconFlame size={20} /> },
+const NAV: { id: MainTab; label: string; icon: React.ReactNode }[] = [
+  { id: "journal", label: "Journal", icon: <IconList size={20} /> },
+  { id: "body", label: "Body", icon: <IconTrend size={20} /> },
+  { id: "fuel", label: "Fuel", icon: <IconFlame size={20} /> },
 ];
+const greeting = () => { const h = new Date().getHours(); return h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening"; };
 
 /* ----------------------------- Sync status ----------------------------- */
 function SyncChip({ data, sync, onRetry, onOpen }: { data: DataSet; sync: SyncState; onRetry: () => void; onOpen: () => void }) {
@@ -308,7 +308,7 @@ function SyncChip({ data, sync, onRetry, onOpen }: { data: DataSet; sync: SyncSt
   }
   return (
     <button className={`source-pill ${stale ? "is-stale" : ""}`} onClick={onRetry} title={`Last Garmin sync ${new Date(data.updatedAt).toLocaleString("en-GB")}. Click to sync now.`} aria-label={`Synced ${when}. Sync now`}>
-      <i className="dot" style={{ background: stale ? "#fab219" : "#0ca30c" }} /><span className="pill-text">Synced {when}</span>
+      <i className="dot" style={{ background: stale ? "#fab219" : "#6fe0a0" }} /><span className="pill-text">Synced {when}</span>
     </button>
   );
 }
@@ -453,7 +453,6 @@ function Today({ data, settings, hr, onSelect, go }: Ctx) {
   const lastAct = acts[acts.length - 1];
   const hrvPart = ready?.parts.find((p) => p.label.startsWith("HRV"));
   const rhrPart = ready?.parts.find((p) => p.label.startsWith("Resting"));
-  const hour = new Date().getHours();
   const daily = data.daily.slice(-21);
   const week: WeekDay[] = Array.from({ length: 7 }, (_, i) => {
     const d = addDays(today(), i - 6), k = ymd(d);
@@ -472,10 +471,6 @@ function Today({ data, settings, hr, onSelect, go }: Ctx) {
   });
   return (
     <div className="stack">
-      <div className="greet">
-        <div className="eyebrow">{fmtDate(ymd(today()), { weekday: "long", day: "numeric", month: "long" })}</div>
-        <h1>{hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening"}</h1>
-      </div>
       <div className="grid">
         <TiltCard className="card span-8 fx-ready" aria-labelledby="ready-h">
           <div className="card-head"><h2 id="ready-h">Readiness</h2><button className="more link-btn" onClick={() => go("readiness")}>Details <IconChevron size={14} /></button></div>
@@ -489,7 +484,7 @@ function Today({ data, settings, hr, onSelect, go }: Ctx) {
             )}
           </div>
         </TiltCard>
-        <TiltCard className="card span-4 call-card fx-call" aria-labelledby="call-h" style={{ background: TONE_COLOR[plan.tone] }}>
+        <TiltCard className="card span-4 call-card fx-call" aria-labelledby="call-h" style={{ "--tone": TONE_COLOR[plan.tone] } as React.CSSProperties}>
           <div className="fx-scan" aria-hidden="true" />
           <div><div className="eyebrow" id="call-h">Today’s call</div><div className="call-title">{plan.title}</div><div className="call-detail">{plan.detail}</div></div>
           <Zones hot={TONE_HOT[plan.tone]} />
@@ -546,7 +541,7 @@ function ReadinessView({ data, hr }: Ctx) {
         <CardHead id="factors-h" title="What moves the score" />
         {ready ? <FactorBars parts={ready.parts} /> : <p className="note">Connect Garmin sync to add HRV, sleep and resting heart rate.</p>}
       </section>
-      <section className="card span-5 call-card fx-call" style={{ background: TONE_COLOR[plan.tone] }}>
+      <section className="card span-5 call-card fx-call" style={{ "--tone": TONE_COLOR[plan.tone] } as React.CSSProperties}>
         <div className="fx-scan" aria-hidden="true" />
         <div><div className="eyebrow">So today</div><div className="call-title">{plan.title}</div><div className="call-detail">{plan.detail}</div></div>
         <Zones hot={TONE_HOT[plan.tone]} />
@@ -575,7 +570,6 @@ function BodyView(p: Ctx) {
   const recent = data.daily.slice(-120);
   return (
     <div className="stack">
-      <div className="greet"><h1>Body</h1><div className="muted">How you’re trending</div></div>
       <div className="grid">
         <button className="card span-6 tap" onClick={() => go("load")} aria-label="Training load details">
           <div className="card-head"><h2>Training load</h2><IconChevron size={16} /></div>
@@ -630,16 +624,13 @@ function Journal(p: Ctx) {
   const [cal, setCal] = useState(false);
   return (
     <div className="stack">
-      <div className="greet row-between">
-        <div><h1>Journal</h1><div className="muted">{fmtInt(p.data.activities.length)} activities</div></div>
-        <div className="journal-actions">
+      <div className="journal-actions">
         <RecordsButton data={p.data} u={p.settings.units} onOpen={() => p.go("records")} />
         <div className="seg" role="group" aria-label="View">
           <button aria-pressed={!cal} onClick={() => setCal(false)}>List</button>
           <button aria-pressed={cal} onClick={() => setCal(true)}>Calendar</button>
         </div>
         </div>
-      </div>
       {cal ? (
         <section className="card" aria-labelledby="heat-h">
           <div className="card-head"><h2 id="heat-h">Last 12 months</h2><span className="hint">{fmtInt(streaks(p.data.activities.filter((a) => dayOf(a) >= ymd(addDays(today(), -365)))).activeDays)} active days · all sports</span></div>
@@ -704,7 +695,6 @@ function YearView({ settings, data, sport, range, rangeAll, inRange }: Ctx) {
 function RecordsHome({ data, settings, onSelect, go }: Ctx) {
   return (
     <div className="stack">
-      <div className="muted" style={{ marginTop: -8 }}>{prHistory(data.activities).length} records set</div>
       <div className="grid">
         <RecordsWall data={data} u={settings.units} onSelect={onSelect} part="wall" />
         <RacePredictor data={data} settings={settings} onSelect={onSelect} />

@@ -16,24 +16,48 @@ let countsSettled = false;
 if (typeof window !== "undefined") setTimeout(() => { countsSettled = true; }, 2500);
 const pop = (el: HTMLElement) => { el.classList.remove("pop"); void el.offsetWidth; el.classList.add("pop"); };
 
-/* ---------------- a light that follows the pointer, and the slow grid ---------------- */
-export function Backdrop() {
-  const glow = useRef<HTMLDivElement>(null);
+/** The view behind a page. A new one fades in over the last, drifts a little with the pointer and dims as you scroll. */
+export function Backdrop({ view }: { view: string }) {
+  const [shown, setShown] = useState([view]);
+  const layer = useRef<HTMLDivElement>(null), dim = useRef<HTMLDivElement>(null);
+  useEffect(() => { setShown((s) => (s[s.length - 1] === view ? s : [...s.slice(-1), view])); }, [view]);
   useEffect(() => {
-    if (reduced()) return;
-    const x = gsap.quickTo(glow.current, "x", { duration: 1.2, ease: "power3" }), y = gsap.quickTo(glow.current, "y", { duration: 1.2, ease: "power3" });
-    const move = (e: PointerEvent) => { x(e.clientX); y(e.clientY); };
-    // the light inside a card follows the pointer too
+    const scroll = () => { document.documentElement.classList.toggle("scrolled", scrollY > 30); if (dim.current) dim.current.style.opacity = String(Math.min(1, scrollY / 420)); };
+    scroll();
+    addEventListener("scroll", scroll, { passive: true });
+    // the light inside a card follows the pointer
     const card = (e: PointerEvent) => {
-      const el = (e.target as HTMLElement).closest?.(".card, .fx-panel") as HTMLElement | null;
+      const el = (e.target as HTMLElement).closest?.(".card") as HTMLElement | null;
       if (!el) return;
       const r = el.getBoundingClientRect();
       el.style.setProperty("--mx", `${e.clientX - r.left}px`); el.style.setProperty("--my", `${e.clientY - r.top}px`);
     };
-    addEventListener("pointermove", move); addEventListener("pointermove", card);
-    return () => { removeEventListener("pointermove", move); removeEventListener("pointermove", card); };
+    const still = reduced() || !matchMedia("(hover: hover)").matches;
+    const x = still ? null : gsap.quickTo(layer.current, "x", { duration: 1.6, ease: "power3" }), y = still ? null : gsap.quickTo(layer.current, "y", { duration: 1.6, ease: "power3" });
+    const move = (e: PointerEvent) => { x?.((0.5 - e.clientX / innerWidth) * 26); y?.((0.5 - e.clientY / innerHeight) * 16); card(e); };
+    if (!still) addEventListener("pointermove", move);
+    return () => { removeEventListener("scroll", scroll); removeEventListener("pointermove", move); };
   }, []);
-  return <div className="fx-bg" aria-hidden="true"><div className="fx-grid" /><div className="fx-glow" ref={glow} /></div>;
+  const ready = (name: string, img: HTMLImageElement | null) => {
+    if (!img || img.classList.contains("in")) return;
+    img.classList.add("in");
+    setTimeout(() => setShown((s) => (s.includes(name) ? s.slice(s.indexOf(name)) : s)), 1000);
+  };
+  return (
+    <div className="view" aria-hidden="true">
+      <div className="view-layer" ref={layer}>
+        {shown.map((n) => (
+          <picture key={n}>
+            <source media="(max-aspect-ratio: 4/5)" srcSet={`/views/${n}-tall.webp`} />
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={`/views/${n}-wide.webp`} alt="" ref={(el) => { if (el?.complete && el.naturalWidth) ready(n, el); }} onLoad={(e) => ready(n, e.currentTarget)} />
+          </picture>
+        ))}
+      </div>
+      <div className="view-shade" />
+      <div className="view-dim" ref={dim} />
+    </div>
+  );
 }
 
 /** Cards in a screen sweep in, one after another, when the screen opens. */
@@ -110,12 +134,12 @@ export function Reactor({ score, level, color, parts, size = 240, children }: { 
     <div className="rx">
       <div className="rx-g" style={{ width: size, height: size }}>
       <svg ref={ref} viewBox="0 0 280 280" role="img" aria-label={score === undefined ? "Readiness" : `Readiness ${score} of 100, ${level}`}>
-        <g className="rx-ticks">{ticks.map((t, i) => <line key={i} {...t} stroke={t.major ? "#3a3e4e" : "#24262f"} strokeWidth="1.5" />)}</g>
-        <circle cx="140" cy="140" r={R} fill="none" stroke="#1c1f29" strokeWidth="14" />
+        <g className="rx-ticks">{ticks.map((t, i) => <line key={i} {...t} stroke={t.major ? "rgba(255,255,255,.34)" : "rgba(255,255,255,.16)"} strokeWidth="1.5" />)}</g>
+        <circle cx="140" cy="140" r={R} fill="none" stroke="rgba(255,255,255,.14)" strokeWidth="14" />
         <circle className="rx-gauge" cx="140" cy="140" r={R} fill="none" stroke={color} strokeWidth="14" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={C} transform="rotate(-90 140 140)" style={{ filter: `drop-shadow(0 0 10px ${color})` }} />
         {rings.map((g, i) => (
           <g key={i}>
-            <circle cx="140" cy="140" r={g.r} fill="none" stroke="#161922" strokeWidth="6" />
+            <circle cx="140" cy="140" r={g.r} fill="none" stroke="rgba(255,255,255,.10)" strokeWidth="6" />
             <circle className="rx-arc" cx="140" cy="140" r={g.r} fill="none" stroke={parts[i].color} strokeLinecap="round" strokeDasharray={`0 ${g.c}`} transform={`rotate(${g.rot} 140 140)`}
               strokeWidth={on === i ? 9 : 6} opacity={on === null ? 0.85 : on === i ? 1 : 0.15} style={{ transition: "opacity .3s, stroke-width .3s" }} />
           </g>
@@ -209,7 +233,7 @@ export function FormScrub({ points, marks }: { points: FormPoint[]; marks: { i: 
         onKeyDown={(e) => { const st = 1 / (points.length - 1); if (e.key === "ArrowLeft") toX.current(Math.max(0, pos.current.x - st)); if (e.key === "ArrowRight") toX.current(Math.min(1, pos.current.x + st)); }}>
         <svg ref={svg} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden="true">
           <defs><linearGradient id="fs-fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#79c4e8" stopOpacity=".28" /><stop offset="1" stopColor="#79c4e8" stopOpacity="0" /></linearGradient></defs>
-          <line x1="0" x2={W} y1={Y(0)} y2={Y(0)} stroke="#2f3342" strokeDasharray="4 6" vectorEffect="non-scaling-stroke" />
+          <line x1="0" x2={W} y1={Y(0)} y2={Y(0)} stroke="rgba(255,255,255,.28)" strokeDasharray="4 6" vectorEffect="non-scaling-stroke" />
           {points.map((q, k) => q.tsb ? <rect key={k} x={X(k) - 3} width="6" y={q.tsb > 0 ? Y(q.tsb) : Y(0)} height={Math.abs(Y(q.tsb) - Y(0))} rx="2" fill={q.tsb > 0 ? "#f1b95f" : "#d98983"} opacity=".22" /> : null)}
           {marks.map((m) => <line key={m.i} x1={X(m.i)} x2={X(m.i)} y1="0" y2={H} stroke="#f1b95f" strokeOpacity=".45" strokeDasharray="2 4" vectorEffect="non-scaling-stroke" />)}
           <path d={line((q) => q.ctl) + ` L${W} ${H} L0 ${H} Z`} fill="url(#fs-fill)" />
@@ -264,7 +288,7 @@ export function WeekBars({ days }: { days: WeekDay[] }) {
       </div>
       {d && (
         <div className="wb-card" ref={card} role="dialog" aria-label={d.title}>
-          <i className="wb-sw" style={{ background: d.color ?? "#2f3342" }} />
+          <i className="wb-sw" style={{ background: d.color ?? "rgba(255,255,255,.28)" }} />
           <button className="wb-close" onClick={close} aria-label="Close" autoFocus>✕</button>
           <div className="mono wb-anim wb-date">{d.date}</div>
           <div className="wb-title wb-anim">{d.title}</div>
@@ -288,7 +312,7 @@ export function YearRing({ done, goal, label }: { done: number; goal: number; la
   }, [pct]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="yr">
-      <svg viewBox="0 0 190 190" aria-hidden="true"><circle cx="95" cy="95" r="80" fill="none" stroke="#1c1f29" strokeWidth="10" /><circle ref={ref} cx="95" cy="95" r="80" fill="none" stroke="var(--accent)" strokeWidth="10" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={C} transform="rotate(-90 95 95)" style={{ filter: "drop-shadow(0 0 8px rgba(241,185,95,.45))" }} /></svg>
+      <svg viewBox="0 0 190 190" aria-hidden="true"><circle cx="95" cy="95" r="80" fill="none" stroke="rgba(255,255,255,.14)" strokeWidth="10" /><circle ref={ref} cx="95" cy="95" r="80" fill="none" stroke="var(--accent)" strokeWidth="10" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={C} transform="rotate(-90 95 95)" style={{ filter: "drop-shadow(0 0 8px rgba(241,185,95,.45))" }} /></svg>
       <div className="yr-c"><div><div className="yr-km"><CountUp value={done} format={(v) => Math.round(v).toLocaleString("en-GB")} /></div><div className="muted small">{label}</div></div></div>
     </div>
   );
@@ -340,8 +364,8 @@ export function LapRunner({ lapS }: { lapS: number }) {
     <div className="lap">
       <div className="lap-clock mono"><span ref={clock} /> <span className="muted">(shown 20× faster)</span> <button type="button" className="link-btn" onClick={() => setRun((r) => r + 1)}>Replay</button></div>
       <svg viewBox="0 0 400 230" aria-hidden="true">
-        <rect x="20" y="20" width="360" height="190" rx="95" fill="none" stroke="#232633" strokeWidth="26" />
-        <rect x="20" y="20" width="360" height="190" rx="95" fill="none" stroke="#2f3342" strokeWidth="1" strokeDasharray="4 6" />
+        <rect x="20" y="20" width="360" height="190" rx="95" fill="none" stroke="rgba(255,255,255,.14)" strokeWidth="26" />
+        <rect x="20" y="20" width="360" height="190" rx="95" fill="none" stroke="rgba(255,255,255,.28)" strokeWidth="1" strokeDasharray="4 6" />
         <rect ref={trail} x="20" y="20" width="360" height="190" rx="95" fill="none" stroke="#f1b95f" strokeWidth="4" strokeLinecap="round" pathLength={1000} strokeDasharray="0 1000" />
         <circle ref={dot} r="9" fill="#f1b95f" style={{ filter: "drop-shadow(0 0 8px #f1b95f)" }} />
       </svg>
