@@ -1,7 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import "./pulse-tokens.css";
-import "./globals.css";
-import "./fx.css";
+import "../alps.css";
 
 export const metadata: Metadata = {
   title: "PULSE — Performance, in motion",
@@ -25,9 +23,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
         {/* eslint-disable-next-line @next/next/no-page-custom-font */}
-        <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+        <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700&display=swap" rel="stylesheet" />
       </head>
-      <body>{children}</body>
+      <body data-view="home" suppressHydrationWarning>{children}</body>
     </html>
   );
 }

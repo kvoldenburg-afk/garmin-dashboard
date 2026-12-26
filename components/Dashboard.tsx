@@ -1,7 +1,7 @@
 "use client";
 import { predictRaces, PREDICT_WINDOW_DAYS } from "@/lib/predict";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { Activity, DailyWellness, DataSet, Gear, HrSample, Muscle, Settings, Shoe, Sport } from "@/lib/types";
+import type { Activity, DailyWellness, DataSet, Gear, Muscle, Settings, Shoe, Sport } from "@/lib/types";
 import { currentRecords, prHistory, prLabels, RUN_BANDS, runVolumeRecords } from "@/lib/records";
 import type { PrEvent } from "@/lib/records";
 import { DEFAULT_LIMIT_KM, EMPTY_GEAR, newShoeId, NO_SHOE, SHOE_SPORTS, shoeFor, shoeStats } from "@/lib/shoes";
@@ -9,6 +9,8 @@ import { MUSCLE_LABEL, MUSCLES, SPORT_COLOR, SPORT_LABEL, SPORTS } from "@/lib/t
 import { applyHr, localToMs, makeWorkout, msToLocal, pendingHrDates, workoutTitle } from "@/lib/workout";
 import { makeDemo } from "@/lib/demo";
 import { parseGarminCsv } from "@/lib/csv";
+import { DEFAULT_SETTINGS, getSecret, loadData, loadSettings, LS_DATA, LS_SECRET, LS_SETTINGS, mergeSync, runSync, save } from "@/lib/store";
+import type { SyncResult } from "@/lib/store";
 import {
   activityLoad, addDays, ago, avg, bySport, dayOf, fmtDate, fmtDist, fmtDur, fmtHours, fmtInt, fmtPace, fmtSpeed,
   formLabel, hrProfile, pacePerKm, parseDay, pmc, punchcard, readiness, records, startOfWeek, streaks, suggestSession, today,
@@ -62,49 +64,8 @@ const TAB_FILTERS: Partial<Record<Tab, { range: boolean; sport: boolean }>> = {
 const ZONE_COLORS = ["#5e5d66", "#79c4e8", "#70d4b5", "#f1b95f", "#d98983"]; // ordinal, labelled
 const TONE_COLOR: Record<Tone, string> = { push: "#70d4b5", steady: "#79c4e8", easy: "#f1b95f", rest: "#d98983" };
 
-const LS_DATA = "pulse.data.v1";
-const LS_SETTINGS = "pulse.settings.v1";
-const LS_SECRET = "pulse.syncSecret";
-const DEFAULT_SETTINGS: Settings = { units: "km", yearlyGoalKm: 2000, goalSport: "all" };
-
-type SyncResult = { activities: Activity[]; daily: DailyWellness[]; hr?: Record<string, HrSample[]>; warnings?: string[] };
 type SyncState = { state: "idle" | "running" | "ok" | "error"; error?: string; justDone?: boolean; attempt?: number };
 type Pane = "sources" | "prefs" | "backup";
-
-function mergeSync(data: DataSet, j: { activities: Activity[]; daily: DailyWellness[] }): DataSet {
-  const key = (a: Activity) => `${a.start.slice(0, 16)}|${a.sport}`;
-  const fresh = new Set(j.activities.map(key));
-  // Manually logged workouts are never replaced by synced activities.
-  const base = data.source === "demo" ? [] : data.activities.filter((a) => a.manual || !fresh.has(key(a)));
-  const activities = [...base, ...j.activities].sort((x, y) => x.start.localeCompare(y.start));
-  const dmap = new Map((data.source === "demo" ? [] : data.daily).map((d) => [d.date, d]));
-  j.daily.forEach((d) => dmap.set(d.date, { ...dmap.get(d.date), ...d }));
-  // zero readings are "no data" (days before the watch was worn), not real values
-  const clean = (d: DailyWellness) => {
-    const o: DailyWellness = { date: d.date };
-    (Object.keys(d) as (keyof DailyWellness)[]).forEach((k) => { const v = d[k]; if (k !== "date" && typeof v === "number" && v > 0) (o as any)[k] = v; });
-    return o;
-  };
-  const daily = [...dmap.values()].map(clean).filter((d) => Object.keys(d).length > 1).sort((x, y) => x.date.localeCompare(y.date));
-  // Shoes belong to this device's data, not to Garmin: keep them across syncs.
-  const extra = data.source === "demo" ? {} : { gear: data.gear };
-  return { ...extra, source: "garmin", updatedAt: new Date().toISOString(), activities, daily };
-}
-
-async function runSync(secret: string, days: number, hrDates: string[] = []): Promise<SyncResult> {
-  const r = await fetch("/api/garmin", { method: "POST", headers: { "content-type": "application/json", "x-sync-secret": secret }, body: JSON.stringify({ days, hrDates }) });
-  const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(j.error || `Sync failed (${r.status})`);
-  return j as SyncResult;
-}
-
-function load<T>(k: string): T | undefined {
-  try { const v = localStorage.getItem(k); return v ? (JSON.parse(v) as T) : undefined; } catch { return undefined; }
-}
-function save(k: string, v: unknown) {
-  try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* quota or private mode */ }
-}
-const getSecret = () => { try { return localStorage.getItem(LS_SECRET); } catch { return null; } };
 
 /** URL hash holds tab and filters: #training?range=6m&sport=run */
 function readHash(): { tab: Tab; range: Range; sport: Sport | "all" } {
@@ -151,13 +112,22 @@ export default function Dashboard() {
   useEffect(() => { const t = setInterval(() => setTick((x) => x + 1), 60_000); return () => clearInterval(t); }, []);
 
   useEffect(() => {
-    const d = load<DataSet>(LS_DATA);
-    setData(d && d.activities?.length ? d : makeDemo());
-    setSettings({ ...DEFAULT_SETTINGS, ...(load<Settings>(LS_SETTINGS) ?? {}) });
+    setData(loadData() ?? makeDemo());
+    setSettings(loadSettings());
+    if (window.location.hash === "#settings") setPane("prefs");
     const h = readHash();
     setTab(h.tab); setRange(h.range); setSport(h.sport);
   }, []);
   useEffect(() => { if (data && data.source !== "demo") save(LS_DATA, data); }, [data]);
+  // The valley page (or another tab) works on the same data: pick up its changes instead of overwriting them.
+  useEffect(() => {
+    const reread = () => { setData(loadData() ?? makeDemo()); setSettings(loadSettings()); };
+    const onStorage = (e: StorageEvent) => { if (e.key === LS_DATA || e.key === LS_SETTINGS) reread(); };
+    const onShow = (e: PageTransitionEvent) => { if (e.persisted) reread(); };
+    window.addEventListener("storage", onStorage);
+    window.addEventListener("pageshow", onShow);
+    return () => { window.removeEventListener("storage", onStorage); window.removeEventListener("pageshow", onShow); };
+  }, []);
 
   useEffect(() => { save(LS_SETTINGS, settings); }, [settings]);
   useEffect(() => { if (data) writeHash(tab, range, sport); }, [data, tab, range, sport]);
@@ -207,10 +177,11 @@ export default function Dashboard() {
       <Backdrop />
       <Toasts />
       <header className="topbar">
-        <div className="brand">
+        <a className="brand" href="/" aria-label="Back to the valley" style={{ color: "inherit", textDecoration: "none" }}>
+          <IconBack size={18} />
           <div className="brand-mark"><PulseSymbol size={34} /></div>
-          <div className="brand-word">PULSE<small>Performance, in motion</small></div>
-        </div>
+          <div className="brand-word">PULSE<small>Back to the valley</small></div>
+        </a>
         <nav className="tabs" role="tablist" aria-label="Sections">
           {NAV.map((n) => (
             <button key={n.id} id={`tab-${n.id}`} className="tab" role="tab" aria-selected={PARENT[tab] === n.id} aria-controls="panel" onClick={() => go(n.id)}>{n.icon}{n.label}</button>

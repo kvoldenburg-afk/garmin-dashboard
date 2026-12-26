@@ -2,7 +2,17 @@
 
 A responsive Garmin dashboard for laptop and phone (installable as a home-screen app). Built with Next.js and Recharts, and deployed on Vercel.
 
-## What's inside
+## The valley (home page)
+
+`/` is a 3D view of the Lauterbrunnen valley with every metric on a glass bubble. Press one to open it. Sun, moon and light follow the clock on your device; drag the sky to see another hour. Devices without 3D get a still picture of the same view.
+
+- `components/alps/`: `world.js` draws the landscape and the glass (three.js), `sky.js` works out sun and moon, `home.js` is the page logic, `markup.ts` the page itself.
+- `lib/store.ts` holds the saved data and Garmin sync that `/` and `/details` share. All numbers come from `lib/`, so both pages agree.
+- Terrain: Copernicus DEM GLO-30, © DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH 2014–2018, provided under Copernicus by the European Union and ESA; all rights reserved. Ground colour: contains modified Copernicus Sentinel data 2022.
+
+## What's inside (`/details`)
+
+The full dashboard with every table, chart and setting. Old links such as `/#training` still open the right screen.
 
 | Tab | Highlights |
 |---|---|
