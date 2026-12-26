@@ -49,10 +49,12 @@ export const SkyClock = (() => {
     return { ...p, phase: ph, lit: (1 - Math.cos(ph * 2 * Math.PI)) / 2 };
   };
   /** sunrise, sunset and noon of the local day that holds t */
+  let known = null;
   const day = (t) => {
     const a = new Date(t);
     a.setHours(0, 0, 0, 0);
     const o = a.getTime();
+    if (known?.start === o) return known;
     let rise = null,
       set = null,
       noon = o,
@@ -69,7 +71,8 @@ export const SkyClock = (() => {
       if (prev >= -0.83 && v < -0.83) set = x;
       prev = v;
     }
-    return { start: o, rise: rise ?? o + 6 * 36e5, set: set ?? o + 20 * 36e5, noon, top };
+    known = { start: o, rise: rise ?? o + 6 * 36e5, set: set ?? o + 20 * 36e5, noon, top };
+    return known;
   };
   return { sun, moon, day };
 })();

@@ -3,6 +3,7 @@
 import { gsap } from "gsap";
 import * as L from "./lib";
 import { SkyClock } from "./sky";
+import { isPhone, showStill } from "./still";
 
 /* Dish drawings are rendered by Alps.tsx from the same component the Fuel screen uses. */
 const FOOD_ART = Object.fromEntries(
@@ -51,6 +52,9 @@ const signed = (v, d = 0) => {
   return (+n === 0 ? "" : v > 0 ? "+" : "−") + n;
 };
 const small = () => innerWidth <= 680;
+/* Phones skip the 3D scene and the frame loop: still pictures, CSS glass, native scrolling. */
+const PHONE = isPhone();
+if (PHONE) D.body.classList.add("phone");
 
 /* ---------------- colour ---------------- */
 const TONE = { push: "#70D4B5", steady: "#79C4E8", easy: "#F1B95F", rest: "#D98983" };
@@ -1706,7 +1710,7 @@ function paintSky(force) {
     d = SkyClock.day(t),
     m = SkyClock.moon(t),
     live = Math.abs(sky.off) < 0.5,
-    next = t < d.rise ? ["Sunrise", d.rise] : t < d.set ? ["Sunset", d.set] : ["Sunrise", SkyClock.day(d.start + 30 * 36e5).rise];
+    next = t < d.rise ? ["Sunrise", d.rise] : t < d.set ? ["Sunset", d.set] : ["Sunrise", d.rise + 864e5];
   $("#clock-t").textContent = hm(t);
   $("#clock-s").textContent = live ? `${next[0]} ${hm(next[1])}` : "Tap to set the time";
   $("#now").hidden = live;
@@ -1714,6 +1718,12 @@ function paintSky(force) {
     s.alt > -0.8
       ? '<circle cx="12" cy="12" r="5" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>'
       : '<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.500 10.500Z" fill="currentColor"/>';
+  if (PHONE) showStill(t);
+  else {
+    sky.info = W?.setTime(t);
+    if (!W) flatSky(s.alt);
+  }
+  if (st.view !== "sky" && !force) return;
   const mins = Math.round((t - d.start) / 6e4),
     r = $("#hour");
   if (D.activeElement !== r || live) r.value = clamp(mins, 0, 1439);
@@ -1738,8 +1748,6 @@ function paintSky(force) {
     for (let q = 0; q <= 1440; q += 20) p += `${q ? "L" : "M"}${X(q).toFixed(1)} ${Y(SkyClock.sun(d.start + q * 6e4).alt).toFixed(1)}`;
     return `<svg viewBox="0 0 ${w} ${h}" aria-hidden="true"><line x1="0" x2="${w}" y1="${mid}" y2="${mid}" stroke="#fff" stroke-opacity=".35"/><path d="${p}" fill="none" stroke="#FFD08A" stroke-width="3"/><circle cx="${X(clamp(mins, 0, 1440))}" cy="${Y(s.alt)}" r="10" fill="${s.alt > -0.8 ? "#FFE9C4" : "#AEB9DD"}"/></svg>`;
   })();
-  sky.info = W?.setTime(t);
-  if (!W) flatSky(s.alt);
 }
 function flatSky(a) {
   const n = a > 7 ? "day" : a > -2 ? "gold" : a > -9 ? "dusk" : "night";
@@ -2020,6 +2028,24 @@ function renderSheet(v) {
     })[v] || (() => {})
   )();
 }
+/* On phones a panel is a sheet that slides up at its final size, so nothing is laid out again while it moves. */
+let slide = null;
+function slideShell(open, done) {
+  slide?.cancel();
+  const at = `translate3d(${box.x}px,${box.y}px,0)`,
+    off = `translate3d(${box.x}px,${innerHeight + 20}px,0)`;
+  if (RM) return done?.();
+  slide = shell.animate(open ? [{ transform: off }, { transform: at }] : [{ transform: at }, { transform: off }], {
+    duration: open ? 380 : 220,
+    easing: open ? "cubic-bezier(.2,.8,.2,1)" : "cubic-bezier(.5,0,.8,.4)",
+    fill: open ? "none" : "forwards",
+  });
+  slide.onfinish = () => {
+    done?.();
+    slide?.cancel();
+    slide = null;
+  };
+}
 function openSheet(v, from) {
   if (st.view === v) return;
   const first = st.view === "home",
@@ -2043,13 +2069,17 @@ function openSheet(v, from) {
     Object.assign(box, { x: r.left, y: r.top, w: r.width, h: r.height, r: r.height / 2 });
   }
   const dur = RM ? 0 : 0.75;
-  gsap.to(box, { ...t, r: small() ? 30 : 38, duration: dur, ease: "back.out(1.15)", onUpdate: lay });
-  gsap.to(box, { a: 1, duration: RM ? 0 : 0.18 });
+  if (PHONE) {
+    Object.assign(box, t, { r: 30, a: 1 });
+    lay();
+    if (first) slideShell(true);
+  } else gsap.to(box, { ...t, r: small() ? 30 : 38, duration: dur, ease: "back.out(1.15)", onUpdate: lay });
+  if (!PHONE) gsap.to(box, { a: 1, duration: RM ? 0 : 0.18 });
   if (RM) {
     Object.assign(box, t, { r: 38, a: 1 });
     lay();
   }
-  gsap.fromTo(
+  if (!PHONE || !first) gsap.fromTo(
     el,
     { opacity: 0, y: RM ? 0 : 18 },
     { opacity: 1, y: 0, duration: RM ? 0 : 0.45, delay: RM ? 0 : first ? 0.18 : 0.05, ease: "power3.out", clearProps: "transform" },
@@ -2094,7 +2124,8 @@ function closeSheet(all) {
     shell.hidden = true;
     box.a = 0;
   };
-  if (RM) done();
+  if (PHONE) slideShell(false, done);
+  else if (RM) done();
   else {
     gsap.to($$(".sheet"), { opacity: 0, duration: 0.14 });
     gsap.to(box, { x: c.cx - w / 2, y: c.cy - h / 2, w, h, r: h / 2, duration: 0.42, ease: "power3.inOut", onUpdate: lay });
@@ -2191,6 +2222,7 @@ refresh();
 setInterval(paintLink, 6e4);
 /* bubbles float up one after another */
 bub.forEach((b, i) => {
+  if (PHONE) return;
   if (RM) {
     b.a = 1;
     return;
@@ -2204,12 +2236,18 @@ bub.forEach((b, i) => {
     120 + i * 55,
   );
 });
-requestAnimationFrame(frame);
+if (!PHONE) requestAnimationFrame(frame);
 paintSky(true);
 setInterval(paintSky, 5000);
-const phone = small() || matchMedia("(pointer: coarse)").matches;
-import("./world")
-  .then((w) => w.createWorld(canvas, { phone, debug: !!self.__debug }))
+const coarse = matchMedia("(pointer: coarse)").matches;
+if (PHONE) {
+  addEventListener("resize", () => {
+    if (st.view === "home") return;
+    Object.assign(box, target(st.view));
+    lay();
+  });
+} else import("./world")
+  .then((w) => w.createWorld(canvas, { phone: coarse, debug: !!self.__debug }))
   .then((w) => {
     W = w;
     const fit = () => {

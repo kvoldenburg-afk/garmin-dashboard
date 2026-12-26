@@ -4,7 +4,7 @@ A responsive Garmin dashboard for laptop and phone (installable as a home-screen
 
 ## The valley (home page)
 
-`/` is a 3D view of the Lauterbrunnen valley with every metric on a glass bubble. Press one to open it. Sun, moon and light follow the clock on your device; drag the sky to see another hour. Devices without 3D get a still picture of the same view.
+`/` is a 3D view of the Lauterbrunnen valley with every metric on a glass bubble. Press one to open it. Sun, moon and light follow the clock on your device; drag the sky to see another hour. Phones get still pictures of the same view instead of live 3D, one per stage of the day for summer and winter (`public/alps/phone`, chosen in `components/alps/still.js`), to stay fast. Other devices without 3D get a still picture too.
 
 - `components/alps/`: `world.js` draws the landscape and the glass (three.js), `sky.js` works out sun and moon, `home.js` is the page logic, `markup.ts` the page itself.
 - `lib/store.ts` holds the saved data and Garmin sync that `/` and `/details` share. All numbers come from `lib/`, so both pages agree.

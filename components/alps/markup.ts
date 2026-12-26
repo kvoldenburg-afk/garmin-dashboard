@@ -2,6 +2,7 @@ import { PAGES } from "@/lib/pages";
 
 /** The page itself. home.js fills it in and brings it to life. */
 export const MARKUP = `
+<div id="still" aria-hidden="true"></div>
 <canvas id="world" aria-hidden="true"></canvas>
 <div class="shade" aria-hidden="true"></div>
 
