@@ -19,7 +19,7 @@ export const SPORT_COLOR: Record<Sport, string> = {
   swim: "#79c4e8",
   walk: "#d9c9a3",
   hike: "#d98983",
-  strength: "#d98983",
+  strength: "#f0eee9",
   other: "#8f9bb3",
 };
 

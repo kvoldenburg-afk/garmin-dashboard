@@ -110,50 +110,34 @@ export function CountUp({ value, format = (v) => String(Math.round(v)), duration
   return <span ref={ref} className="num">{format(0)}</span>;
 }
 
-/* ---------------- readiness reactor ---------------- */
-export function Reactor({ score, level, color, parts, size = 240, children }: { score?: number; level: string; color: string; parts: { label: string; value: string; effect: number; color: string }[]; size?: number; children?: React.ReactNode }) {
-  const ref = useRef<SVGSVGElement>(null);
-  const [on, setOn] = useState<number | null>(null);
-  const R = 112, C = 2 * Math.PI * R;
-  const total = parts.reduce((s, p) => s + Math.abs(p.effect), 0) || 1;
-  const rings = parts.map((p, i) => { const r = 92 - i * 12, c = 2 * Math.PI * r; return { r, c, len: Math.max(0.04, Math.abs(p.effect) / total) * c * 0.92, rot: -90 + i * 24 }; });
+/* ---------------- readiness: the same ring as on the valley, with the reasons beside it ---------------- */
+export function Reactor({ score, level, color, parts, children }: { score?: number; level: string; color: string; parts: { label: string; value: string; effect: number; color: string }[]; children?: React.ReactNode }) {
+  const ref = useRef<SVGCircleElement>(null);
+  const C = 2 * Math.PI * 46;
   const v = Math.max(0, Math.min(100, score ?? 0));
   useEffect(() => {
-    const el = ref.current;
+    const el = ref.current, to = C * (1 - v / 100);
     if (!el) return;
-    const g = el.querySelector(".rx-gauge"), arcs = el.querySelectorAll(".rx-arc");
-    if (reduced()) { gsap.set(g, { attr: { "stroke-dashoffset": C * (1 - v / 100) } }); arcs.forEach((a, i) => gsap.set(a, { attr: { "stroke-dasharray": `${rings[i].len} ${rings[i].c}` } })); return; }
-    const tl = gsap.timeline();
-    tl.fromTo(g, { attr: { "stroke-dashoffset": C } }, { attr: { "stroke-dashoffset": C * (1 - v / 100) }, duration: 1.8, ease: "power4.out" }, 0.2);
-    arcs.forEach((a, i) => tl.fromTo(a, { attr: { "stroke-dasharray": `0 ${rings[i].c}` } }, { attr: { "stroke-dasharray": `${rings[i].len} ${rings[i].c}` }, duration: 1.3, ease: "power3.out" }, 0.5 + i * 0.12));
-    tl.from(el.querySelector(".rx-ticks"), { rotation: -40, svgOrigin: "140 140", duration: 1.6, ease: "power3.out" }, 0);
-    return () => { tl.kill(); };
-  }, [v]); // eslint-disable-line react-hooks/exhaustive-deps
-  const ticks = useMemo(() => Array.from({ length: 60 }, (_, i) => { const a = (i / 60) * Math.PI * 2, r1 = 132, r2 = i % 5 ? 127 : 121; return { x1: 140 + Math.cos(a) * r1, y1: 140 + Math.sin(a) * r1, x2: 140 + Math.cos(a) * r2, y2: 140 + Math.sin(a) * r2, major: !(i % 5) }; }), []);
+    if (reduced()) { gsap.set(el, { attr: { "stroke-dashoffset": to } }); return; }
+    const t = gsap.fromTo(el, { attr: { "stroke-dashoffset": C } }, { attr: { "stroke-dashoffset": to }, duration: 1.4, ease: "power4.out" });
+    return () => { t.kill(); };
+  }, [v, C]);
   return (
     <div className="rx">
-      <div className="rx-g" style={{ width: size, height: size }}>
-      <svg ref={ref} viewBox="0 0 280 280" role="img" aria-label={score === undefined ? "Readiness" : `Readiness ${score} of 100, ${level}`}>
-        <g className="rx-ticks">{ticks.map((t, i) => <line key={i} {...t} stroke={t.major ? "rgba(255,255,255,.34)" : "rgba(255,255,255,.16)"} strokeWidth="1.5" />)}</g>
-        <circle cx="140" cy="140" r={R} fill="none" stroke="rgba(255,255,255,.14)" strokeWidth="14" />
-        <circle className="rx-gauge" cx="140" cy="140" r={R} fill="none" stroke={color} strokeWidth="14" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={C} transform="rotate(-90 140 140)" style={{ filter: `drop-shadow(0 0 10px ${color})` }} />
-        {rings.map((g, i) => (
-          <g key={i}>
-            <circle cx="140" cy="140" r={g.r} fill="none" stroke="rgba(255,255,255,.10)" strokeWidth="6" />
-            <circle className="rx-arc" cx="140" cy="140" r={g.r} fill="none" stroke={parts[i].color} strokeLinecap="round" strokeDasharray={`0 ${g.c}`} transform={`rotate(${g.rot} 140 140)`}
-              strokeWidth={on === i ? 9 : 6} opacity={on === null ? 0.85 : on === i ? 1 : 0.15} style={{ transition: "opacity .3s, stroke-width .3s" }} />
-          </g>
-        ))}
-      </svg>
-      <div className="rx-center"><div><div className="rx-score"><CountUp value={v} /></div><div className="rx-level" style={{ color }}>{level}</div></div></div>
+      <div className="rx-g">
+        <svg viewBox="0 0 100 100" role="img" aria-label={score === undefined ? "Readiness" : `Readiness ${score} of 100, ${level}`}>
+          <circle cx="50" cy="50" r="46" fill="none" stroke="#fff" strokeOpacity=".2" strokeWidth="3.4" />
+          <circle ref={ref} cx="50" cy="50" r="46" fill="none" stroke={color} strokeWidth="3.4" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={C} transform="rotate(-90 50 50)" />
+        </svg>
+        <div className="rx-center"><div><div className="rx-score"><CountUp value={v} /></div><div className="rx-level">{level}</div></div></div>
       </div>
       <div className="rx-side">
       {children}
       {parts.length > 0 && (
         <ul className="rx-legend" aria-label="What moved the score">
-          {parts.map((p, i) => (
-            <li key={p.label} tabIndex={0} className={on === i ? "on" : ""} onPointerEnter={() => setOn(i)} onPointerLeave={() => setOn(null)} onFocus={() => setOn(i)} onBlur={() => setOn(null)}>
-              <i style={{ background: p.color, boxShadow: `0 0 10px ${p.color}` }} /><b>{p.label}</b>
+          {parts.map((p) => (
+            <li key={p.label}>
+              <i style={{ background: p.color }} /><b>{p.label}</b>
               <span className={p.effect >= 0 ? "up" : "down"}>{p.effect >= 0 ? "Helps" : "Holds back"}, {p.value}</span>
             </li>
           ))}

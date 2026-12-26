@@ -100,7 +100,6 @@ export default function Dashboard() {
   const [selected, setSelected] = useState<Activity | null>(null);
   const [sync, setSync] = useState<SyncState>({ state: "idle" });
   const [apiReady, setApiReady] = useState(false);
-  const [bannerPw, setBannerPw] = useState("");
   const [workout, setWorkout] = useState<Activity | "new" | null>(null);
   const [, setTick] = useState(0);
   const autoTried = useRef(false);
@@ -179,40 +178,26 @@ export default function Dashboard() {
       <Backdrop view={tab === "allrecords" ? "records" : tab} />
       <Toasts />
       <header className="topbar">
-        <a className="brand" href="/" aria-label="PULSE, back to the valley"><PulseSymbol size={34} /><b>PULSE</b></a>
+        <a className="brand" href="/" aria-label="PULSE, back to the valley"><PulseSymbol size={34} mono /><b>PULSE</b></a>
         <nav className="tabs" id="tabs" aria-label="Pages">
           <a href="/"><IconHome size={20} />Today</a>
           {NAV.map((n) => <button key={n.id} aria-current={PARENT[tab] === n.id && tab !== "today" ? "page" : undefined} onClick={() => go(n.id)}>{n.icon}{n.label}</button>)}
           <button onClick={() => setPages(true)} aria-haspopup="dialog"><IconGrid size={20} />All pages</button>
         </nav>
         <div className="top-actions">
-          <button className="btn icon-btn" onClick={() => (data.source === "demo" ? setPane("sources") : setWorkout("new"))} aria-label="Log a gym session" title="Log a gym session"><IconPlus size={20} /></button>
-          <SyncChip data={data} sync={sync} onRetry={retry} onOpen={() => setPane("sources")} />
           <button className="btn icon-btn" onClick={() => setPane("sources")} aria-label="Data and settings" title="Data & settings"><IconGear size={20} /></button>
+          <button className="btn icon-btn" onClick={() => (data.source === "demo" ? setPane("sources") : setWorkout("new"))} aria-label="Log a gym session" title="Log a gym session"><IconPlus size={22} /></button>
+          <SyncChip data={data} sync={sync} onRetry={retry} onOpen={() => setPane("sources")} />
         </div>
       </header>
 
       <div className="page-head">
-        {tab !== PARENT[tab] && tab !== "readiness" && <button className="back" onClick={() => go(up(tab))}><IconBack size={18} />{TAB_TITLE[up(tab)]}</button>}
+        {tab !== PARENT[tab] && tab !== "readiness"
+          ? <button className="back" onClick={() => go(up(tab))}><IconBack size={18} />{TAB_TITLE[up(tab)]}</button>
+          : <div className="when">{fmtDate(ymd(today()), { weekday: "long", day: "numeric", month: "long" })}</div>}
         <h1>{tab === "today" ? greeting() : TAB_TITLE[tab]}</h1>
-        <p>{tab === "today" ? fmtDate(ymd(today()), { weekday: "long", day: "numeric", month: "long" }) : tab === "journal" ? `${fmtInt(data.activities.length)} sessions` : tab === "records" ? `${prHistory(data.activities).length} records set so far` : PAGES.find((p) => p.id === tab)?.note}</p>
+        <p>{tab === "journal" ? `${fmtInt(data.activities.length)} sessions` : tab === "records" ? `${prHistory(data.activities).length} records set so far` : PAGES.find((p) => p.id === tab)?.note}</p>
       </div>
-
-      {data.source === "demo" && (apiReady ? (
-        <form className="banner" onSubmit={(e) => { e.preventDefault(); doSync(bannerPw, 365).catch(() => {}); }}>
-          <span><b>Your Garmin account is connected.</b> Enter your sync password once on this device to load your data. Until then you&apos;re seeing demo data.</span>
-          <span style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            <input key={sync.attempt} className={`search ${sync.state === "error" ? "shake" : ""}`} aria-invalid={sync.state === "error" || undefined} style={{ minWidth: 180 }} type="password" placeholder="Sync password" aria-label="Sync password" value={bannerPw} onChange={(e) => setBannerPw(e.target.value)} autoComplete="current-password" />
-            <button className="btn primary" disabled={!bannerPw || sync.state === "running"}><IconSync size={16} />{sync.state === "running" ? "Syncing…" : "Load my data"}</button>
-          </span>
-          {sync.state === "error" && <span role="alert" style={{ width: "100%", color: "#ff8c8c", fontSize: 13 }}>{sync.error}</span>}
-        </form>
-      ) : (
-        <div className="banner">
-          <span>You&apos;re viewing <b>demo data</b>. Import your Garmin Connect CSV or connect a live sync to see your own training.</span>
-          <button className="btn primary" onClick={() => setPane("sources")}><IconUpload size={16} />Import my data</button>
-        </div>
-      ))}
 
       {filters && (
         <div className="filters">
@@ -296,7 +281,7 @@ function SyncChip({ data, sync, onRetry, onOpen }: { data: DataSet; sync: SyncSt
     );
   }
   if (data.source === "demo") {
-    return <button className="source-pill" onClick={onOpen} aria-label="Showing demo data. Open data sources"><i className="dot" style={{ background: "#c98500" }} /><span className="pill-text">Demo data</span></button>;
+    return <button className="source-pill" onClick={onOpen} aria-label="Showing sample data. Open data sources"><span className="pill-text">Sample data</span></button>;
   }
   if (sync.justDone) {
     return <span className="source-pill is-done" role="status"><IconCheck size={13} className="pop-in" /><span className="pill-text">Up to date</span></span>;
@@ -304,11 +289,11 @@ function SyncChip({ data, sync, onRetry, onOpen }: { data: DataSet; sync: SyncSt
   const when = ago(data.updatedAt);
   const stale = Date.now() - new Date(data.updatedAt).getTime() > 24 * 3600_000;
   if (data.source === "csv") {
-    return <button className="source-pill" onClick={onOpen} title={`Imported ${new Date(data.updatedAt).toLocaleString("en-GB")}`}><i className="dot" style={{ background: "var(--text-muted)" }} /><span className="pill-text">CSV · {when}</span></button>;
+    return <button className="source-pill" onClick={onOpen} title={`Imported ${new Date(data.updatedAt).toLocaleString("en-GB")}`}><span className="pill-text">Imported<span className="pill-when"> {when}</span></span></button>;
   }
   return (
     <button className={`source-pill ${stale ? "is-stale" : ""}`} onClick={onRetry} title={`Last Garmin sync ${new Date(data.updatedAt).toLocaleString("en-GB")}. Click to sync now.`} aria-label={`Synced ${when}. Sync now`}>
-      <i className="dot" style={{ background: stale ? "#fab219" : "#6fe0a0" }} /><span className="pill-text">Synced {when}</span>
+      {stale && <i className="dot" style={{ background: "#ffd08a" }} />}<span className="pill-text">Synced<span className="pill-when"> {when}</span></span>
     </button>
   );
 }
@@ -390,7 +375,7 @@ function FactorBars({ parts }: { parts: ReadinessPart[] }) {
           <li className="fbar" key={f.label}>
             <span className="fbar-label">{f.label} <b>{f.value}</b></span>
             <span className="track" aria-hidden="true">
-              <span className="fill" style={{ width: `${w}%`, [pos ? "left" : "right"]: "50%", background: pos ? "#199e70" : "#ec835a" }} />
+              <span className="fill" style={{ width: `${w}%`, [pos ? "left" : "right"]: "50%", background: pos ? LINE.form : LINE.rhr }} />
             </span>
             <span className={`pts ${pos ? "pos" : "neg"}`}>{pts > 0 ? "+" : pts < 0 ? "−" : "±"}{Math.abs(pts)} pts</span>
           </li>
@@ -424,7 +409,9 @@ const LOAD_SHADES = [
 ];
 const loadShade = (load: number) => LOAD_SHADES.find((x) => load < x.max)!;
 const readyColor = (score?: number) => (score === undefined ? C.fitness : score >= 75 ? "#70d4b5" : score >= 55 ? "#79c4e8" : score >= 35 ? "#f1b95f" : "#d98983");
-const FACTOR_COLOR = (label: string) => (/^Form/.test(label) ? "#f1b95f" : /^HRV/.test(label) ? "#79c4e8" : /^Sleep/.test(label) ? "#d98983" : /^Resting/.test(label) ? "#d98983" : "#70d4b5");
+/** The same colours as the trend lines on the valley: HRV blue, resting HR coral, sleep lilac, form mint. */
+const LINE = { hrv: "#8fd8ff", rhr: "#ffb3ac", sleep: "#c5c8ff", form: "#8fe8c9" };
+const FACTOR_COLOR = (label: string) => (/^HRV/.test(label) ? LINE.hrv : /sleep/i.test(label) ? LINE.sleep : /^Resting/.test(label) ? LINE.rhr : LINE.form);
 const TONE_HOT: Record<Tone, number> = { push: 3, steady: 2, easy: 1, rest: 0 };
 
 function TiltCard({ className, children, ...rest }: React.HTMLAttributes<HTMLElement> & { as?: "section" | "button"; onClick?: () => void }) {
@@ -491,10 +478,10 @@ function Today({ data, settings, hr, onSelect, go }: Ctx) {
         </TiltCard>
 
         <button className="span-12 tap vitals" onClick={() => go("recovery")} aria-label="Recovery details">
-          <div className="kpi"><div className="label">HRV</div><div className="value">{t.hrv ? <CountUp value={t.hrv} /> : "–"}<small>ms</small></div><div className="delta">{hrvPart ? `${hrvPart.value} vs baseline` : "overnight"}</div><Spark values={daily.map((d) => d.hrv ?? NaN).filter(Number.isFinite)} color="#79c4e8" /></div>
-          <div className="kpi"><div className="label">Resting HR</div><div className="value">{t.rhr ? <CountUp value={t.rhr} /> : "–"}<small>bpm</small></div><div className="delta">{rhrPart ? `${rhrPart.value} vs baseline` : "latest"}</div><Spark values={daily.map((d) => d.restingHr ?? NaN).filter(Number.isFinite)} color="#d98983" /></div>
-          <div className="kpi"><div className="label">Sleep</div><div className="value">{t.sleepS ? fmtDur(t.sleepS, true) : "–"}</div><div className="delta">{t.sleepScore ? `Score ${t.sleepScore}` : "last night"}</div><Spark values={daily.map((d) => (d.sleepS ?? NaN) / 3600).filter(Number.isFinite)} color="#d98983" /></div>
-          <div className="kpi"><div className="label">Fitness</div><div className="value">{last ? <CountUp value={last.ctl} /> : "–"}<small>CTL</small></div><div className="delta accent">{last ? `Form ${last.tsb >= 0 ? "+" : ""}${last.tsb.toFixed(0)}, ${formLabel(last.tsb).split(" – ")[0].toLowerCase()}` : ""}</div><Spark values={points.slice(-21).map((p) => p.ctl)} color="#f1b95f" /></div>
+          <div className="kpi"><div className="label">HRV</div><div className="value">{t.hrv ? <CountUp value={t.hrv} /> : "–"}<small>ms</small></div><div className="delta">{hrvPart ? `${hrvPart.value} vs baseline` : "overnight"}</div><Spark values={daily.map((d) => d.hrv ?? NaN).filter(Number.isFinite)} color={LINE.hrv} /></div>
+          <div className="kpi"><div className="label">Resting HR</div><div className="value">{t.rhr ? <CountUp value={t.rhr} /> : "–"}<small>bpm</small></div><div className="delta">{rhrPart ? `${rhrPart.value} vs baseline` : "latest"}</div><Spark values={daily.map((d) => d.restingHr ?? NaN).filter(Number.isFinite)} color={LINE.rhr} /></div>
+          <div className="kpi"><div className="label">Sleep</div><div className="value">{t.sleepS ? fmtDur(t.sleepS, true) : "–"}</div><div className="delta">{t.sleepScore ? `Score ${t.sleepScore}` : "last night"}</div><Spark values={daily.map((d) => (d.sleepS ?? NaN) / 3600).filter(Number.isFinite)} color={LINE.sleep} /></div>
+          <div className="kpi"><div className="label">Fitness</div><div className="value">{last ? <CountUp value={last.ctl} /> : "–"}<small>CTL</small></div><div className="delta accent">{last ? `Form ${last.tsb >= 0 ? "+" : ""}${last.tsb.toFixed(0)}, ${formLabel(last.tsb).split(" – ")[0].toLowerCase()}` : ""}</div><Spark values={points.slice(-21).map((p) => p.ctl)} color={LINE.form} /></div>
         </button>
 
         <section className="card span-8" aria-labelledby="form-h">
@@ -911,12 +898,12 @@ function Health({ dailyRange, openData, data }: Ctx) {
           <div className="kpi"><div className="label">Steps / day</div><div className="value">{a("steps") ? fmtInt(a("steps")!) : "–"}</div></div>
         </div>
       </section>
-      <section className="card span-6"><div className="card-head"><h2>Resting heart rate</h2><span className="hint">bpm · 7-day avg bold</span></div><WellnessLine data={dailyRange} field="restingHr" color="#d55181" unit="bpm" /></section>
-      <section className="card span-6"><div className="card-head"><h2>Overnight HRV</h2><span className="hint">ms · 7-day avg bold</span></div><WellnessLine data={dailyRange} field="hrv" color="#199e70" unit="ms" /></section>
-      <section className="card span-6"><div className="card-head"><h2>Sleep duration</h2><span className="hint">hours · dashed = 8h</span></div><WellnessBars data={dailyRange} field="sleepS" color="#9085e9" unit="h" transform={(v) => v / 3600} goal={8} digits={1} /></section>
-      <section className="card span-6"><div className="card-head"><h2>Sleep score</h2><span className="hint">0–100</span></div><WellnessLine data={dailyRange} field="sleepScore" cap={100} color="#9085e9" unit="" /></section>
-      <section className="card span-6"><div className="card-head"><h2>Steps</h2><span className="hint">dashed = 10,000 goal</span></div><WellnessBars data={dailyRange} field="steps" color="#3987e5" unit="steps" goal={10000} /></section>
-      <section className="card span-6"><div className="card-head"><h2>Body Battery (peak)</h2><span className="hint">0–100</span></div><WellnessLine data={dailyRange} field="bodyBattery" cap={100} color="#c98500" unit="" /></section>
+      <section className="card span-6"><div className="card-head"><h2>Resting heart rate</h2><span className="hint">bpm · 7-day avg bold</span></div><WellnessLine data={dailyRange} field="restingHr" color={LINE.rhr} unit="bpm" /></section>
+      <section className="card span-6"><div className="card-head"><h2>Overnight HRV</h2><span className="hint">ms · 7-day avg bold</span></div><WellnessLine data={dailyRange} field="hrv" color={LINE.hrv} unit="ms" /></section>
+      <section className="card span-6"><div className="card-head"><h2>Sleep duration</h2><span className="hint">hours · dashed = 8h</span></div><WellnessBars data={dailyRange} field="sleepS" color={LINE.sleep} unit="h" transform={(v) => v / 3600} goal={8} digits={1} /></section>
+      <section className="card span-6"><div className="card-head"><h2>Sleep score</h2><span className="hint">0–100</span></div><WellnessLine data={dailyRange} field="sleepScore" cap={100} color={LINE.sleep} unit="" /></section>
+      <section className="card span-6"><div className="card-head"><h2>Steps</h2><span className="hint">dashed = 10,000 goal</span></div><WellnessBars data={dailyRange} field="steps" color="#79c4e8" unit="steps" goal={10000} /></section>
+      <section className="card span-6"><div className="card-head"><h2>Body Battery (peak)</h2><span className="hint">0–100</span></div><WellnessLine data={dailyRange} field="bodyBattery" cap={100} color="#ffd08a" unit="" /></section>
       <section className="card span-12"><div className="card-head"><h2>Stress</h2><span className="hint">avg daily stress · lower is calmer</span></div><WellnessLine data={dailyRange} field="stress" cap={100} color="#d95926" unit="" height={180} /></section>
     </div>
   );
@@ -1104,7 +1091,7 @@ function ShoesCard({ data, setData, u }: { data: DataSet; setData: React.Dispatc
         <div className="shoe-top">
           <div style={{ minWidth: 0 }}>
             <div className="shoe-name">{s.shoe.name}{gear.defaultShoe === s.shoe.id && !s.shoe.retired && <span className="chip static mini">Default</span>}{s.shoe.retired && <span className="chip static mini">Retired</span>}</div>
-            <div className="muted" style={{ fontSize: 12 }}>{s.runs} {s.runs === 1 ? "activity" : "activities"}{s.last ? ` · last ${fmtDate(s.last, { day: "numeric", month: "short" })}` : ""}{s.shoe.startKm ? ` · incl. ${fmtDist(s.shoe.startKm, u, 0)} before Pulse` : ""}</div>
+            <div className="muted" style={{ fontSize: 14 }}>{s.runs} {s.runs === 1 ? "activity" : "activities"}{s.last ? ` · last ${fmtDate(s.last, { day: "numeric", month: "short" })}` : ""}{s.shoe.startKm ? ` · incl. ${fmtDist(s.shoe.startKm, u, 0)} before Pulse` : ""}</div>
           </div>
           <div className="shoe-km">{fmtDist(s.km, u, 0)}<small> / {fmtDist(s.shoe.limitKm, u, 0)}</small></div>
         </div>
@@ -1225,7 +1212,7 @@ function ActivityModal({ a, settings, hr, onClose, onEdit, onDelete, data, setDa
       <div className="modal-head">
         <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
           <div className="act-icon" style={{ background: `${SPORT_COLOR[a.sport]}26`, color: SPORT_COLOR[a.sport] }}><SportIcon sport={a.sport} size={22} /></div>
-          <div><h3 id="act-title">{a.title}</h3><div className="muted" style={{ fontSize: 13 }}>{a.rawType} · {fmtDate(a.start, { weekday: "long", day: "numeric", month: "long", year: "numeric" })} · {a.start.slice(11, 16)}</div></div>
+          <div><h3 id="act-title">{a.title}</h3><div className="muted" style={{ fontSize: 14 }}>{a.rawType} · {fmtDate(a.start, { weekday: "long", day: "numeric", month: "long", year: "numeric" })} · {a.start.slice(11, 16)}</div></div>
         </div>
         <button className="btn icon-btn ghost" onClick={onClose} aria-label="Close"><IconX /></button>
       </div>
@@ -1366,12 +1353,12 @@ function DataModal({ pane, setPane, data, setData, settings, setSettings, sync, 
     document.getElementById(`pane-tab-${PANES[next].id}`)?.focus();
   };
 
-  const status = data.source === "demo" ? "Showing demo data" : `${data.source === "csv" ? "CSV import" : "Garmin sync"} · ${fmtInt(data.activities.length)} activities · updated ${ago(data.updatedAt)}`;
+  const status = data.source === "demo" ? "Showing sample data" : `${data.source === "csv" ? "CSV import" : "Garmin sync"} · ${fmtInt(data.activities.length)} activities · updated ${ago(data.updatedAt)}`;
 
   return (
     <Modal labelledBy="data-title" onClose={onClose}>
       <div className="modal-head">
-        <div><h3 id="data-title">Data & settings</h3><div className="muted" style={{ fontSize: 13 }}>{status}</div></div>
+        <div><h3 id="data-title">Data & settings</h3><div className="muted" style={{ fontSize: 14 }}>{status}</div></div>
         <button className="btn icon-btn ghost" onClick={onClose} aria-label="Close"><IconX /></button>
       </div>
 
@@ -1473,8 +1460,8 @@ function DataModal({ pane, setPane, data, setData, settings, setSettings, sync, 
             <div className="danger-zone">
               <h4>Danger zone</h4>
               <div className="danger-row">
-                <div><b>Clear my data</b><div className="note">Removes imported activities and health data from this browser and shows demo data. This can&apos;t be undone without a backup.</div></div>
-                <button className="btn danger" disabled={data.source === "demo"} onClick={() => { if (confirm("Remove your imported data from this browser? Download a backup first if you might need it.")) { localStorage.removeItem(LS_DATA); setData(makeDemo()); setMsg({ ok: true, text: "Your data was removed. Showing demo data." }); } }}>Clear my data</button>
+                <div><b>Clear my data</b><div className="note">Removes imported activities and health data from this browser and shows sample data. This can&apos;t be undone without a backup.</div></div>
+                <button className="btn danger" disabled={data.source === "demo"} onClick={() => { if (confirm("Remove your imported data from this browser? Download a backup first if you might need it.")) { localStorage.removeItem(LS_DATA); setData(makeDemo()); setMsg({ ok: true, text: "Your data was removed. Showing sample data." }); } }}>Clear my data</button>
               </div>
               <div className="danger-row">
                 <div><b>Forget sync password</b><div className="note">Stops automatic sync on this device until you enter it again.</div></div>
@@ -1517,7 +1504,7 @@ function WorkoutModal({ initial, settings, canSync, onClose, onSave, onSettings 
   return (
     <Modal labelledBy="wo-title" onClose={onClose}>
       <div className="modal-head">
-        <div><h3 id="wo-title">{initial ? "Edit gym workout" : "Log gym workout"}</h3><div className="muted" style={{ fontSize: 13 }}>{muscles.length ? workoutTitle(muscles) : "Pick what you trained"}</div></div>
+        <div><h3 id="wo-title">{initial ? "Edit gym workout" : "Log gym workout"}</h3><div className="muted" style={{ fontSize: 14 }}>{muscles.length ? workoutTitle(muscles) : "Pick what you trained"}</div></div>
         <button className="btn icon-btn ghost" onClick={onClose} aria-label="Close"><IconX /></button>
       </div>
       <form onSubmit={(e) => { e.preventDefault(); if (valid) onSave(makeWorkout(muscles, startLocal, msToLocal(endMs), initial?.id)); }}>

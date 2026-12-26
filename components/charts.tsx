@@ -13,7 +13,7 @@ import {
 } from "@/lib/metrics";
 
 const GRID = "rgba(255,255,255,.13)";
-const AXIS = { stroke: "transparent", tickLine: false, tick: { fill: "rgba(255,255,255,.78)", fontSize: 11 } } as const;
+const AXIS = { stroke: "transparent", tickLine: false, tick: { fill: "rgba(255,255,255,.78)", fontSize: 12 } } as const;
 export const C = {
   fitness: "#79c4e8", // recovery blue — slot 1
   fatigue: "#d98983", // lavender
@@ -176,8 +176,8 @@ export function Heatmap({ acts, units, weeks = 53 }: { acts: Activity[]; units: 
       </div>
       <div className="scroll-x" ref={(el) => { (wrapRef as any).current = el; if (el) el.scrollLeft = el.scrollWidth; }}>
         <svg className="heat" width={left + weeks * (size + gap)} height={top + 7 * (size + gap)} role="img" aria-label="Training calendar heatmap, minutes per day">
-          {months.map((m) => <text key={m.w + m.label} x={left + m.w * (size + gap)} y={10} fill="rgba(255,255,255,.78)" fontSize={10}>{m.label}</text>)}
-          {["Mon", "", "Wed", "", "Fri", "", "Sun"].map((d, i) => d && <text key={d} x={0} y={top + i * (size + gap) + size / 2 + 3} fill="rgba(255,255,255,.78)" fontSize={9}>{d}</text>)}
+          {months.map((m) => <text key={m.w + m.label} x={left + m.w * (size + gap)} y={10} fill="rgba(255,255,255,.78)" fontSize={12}>{m.label}</text>)}
+          {["Mon", "", "Wed", "", "Fri", "", "Sun"].map((d, i) => d && <text key={d} x={0} y={top + i * (size + gap) + size / 2 + 3} fill="rgba(255,255,255,.78)" fontSize={11}>{d}</text>)}
           {cells.map((c) => (
             <rect key={c.k} x={left + c.w * (size + gap)} y={top + c.d * (size + gap)} width={size} height={size} rx={3}
               fill={HEAT[level(c.v)]} stroke={hover === c.k ? "#f0efec" : "none"} strokeWidth={1.5}
@@ -209,7 +209,7 @@ export function Punchcard({ grid }: { grid: number[][] }) {
         <svg className="punch" width={left + 24 * cw} height={top + 7 * ch + 18} role="img" aria-label="Activities by weekday and hour">
           {grid.map((row, d) => (
             <g key={d}>
-              <text x={0} y={top + d * ch + ch / 2 + 4} fill="rgba(255,255,255,.78)" fontSize={10}>{days[d]}</text>
+              <text x={0} y={top + d * ch + ch / 2 + 4} fill="rgba(255,255,255,.78)" fontSize={12}>{days[d]}</text>
               {row.map((v, hr) => {
                 const r = v ? 2.5 + Math.sqrt(v / max) * (Math.min(cw, ch) / 2 - 3) : 1.5;
                 const on = hover && hover[0] === d && hover[1] === hr;
@@ -223,7 +223,7 @@ export function Punchcard({ grid }: { grid: number[][] }) {
               })}
             </g>
           ))}
-          {[0, 6, 12, 18, 23].map((hr) => <text key={hr} x={left + hr * cw + cw / 2} y={top + 7 * ch + 12} fill="rgba(255,255,255,.78)" fontSize={10} textAnchor="middle">{String(hr).padStart(2, "0")}h</text>)}
+          {[0, 6, 12, 18, 23].map((hr) => <text key={hr} x={left + hr * cw + cw / 2} y={top + 7 * ch + 12} fill="rgba(255,255,255,.78)" fontSize={12} textAnchor="middle">{String(hr).padStart(2, "0")}h</text>)}
         </svg>
       </div>
     </div>
@@ -237,7 +237,7 @@ export function HBars({ rows, fmt }: { rows: { label: string; value: number; col
     <div style={{ display: "grid", gap: 10 }}>
       {rows.map((r) => (
         <div key={r.label} title={`${r.label}: ${fmt(r.value)}`}>
-          <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, marginBottom: 5, gap: 8 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", fontSize: 14, marginBottom: 5, gap: 8 }}>
             <span style={{ display: "inline-flex", gap: 8, alignItems: "center", color: "var(--text-secondary)" }}>{r.icon}{r.label}</span>
             <span className="num"><b>{fmt(r.value)}</b>{r.sub && <span className="muted"> · {r.sub}</span>}</span>
           </div>
@@ -295,10 +295,10 @@ export function YearRace({ data, units, goal, height = 280 }: { data: { years: s
   return (
     <>
       <ResponsiveContainer width="100%" height={height}>
-        <LineChart data={data.rows} margin={{ top: 8, right: 12, left: -6, bottom: 0 }}>
+        <LineChart data={data.rows} margin={{ top: 8, right: 12, left: -2, bottom: 0 }}>
           <CartesianGrid stroke={GRID} vertical={false} />
           <XAxis dataKey="label" {...AXIS} minTickGap={36} interval="preserveStartEnd" />
-          <YAxis {...AXIS} width={48} tickFormatter={(v) => fmtInt(v)} />
+          <YAxis {...AXIS} width={52} tickFormatter={(v) => fmtInt(v)} />
           {goal ? <ReferenceLine segment={[{ x: data.rows[0].label, y: 0 }, { x: data.rows[data.rows.length - 1].label, y: dist(goal, units) }]} stroke="rgba(255,255,255,.78)" strokeDasharray="4 4" /> : null}
           <Tooltip cursor={cursor} content={<TT rows={(p: any) => p.filter((x: any) => x.value !== null).reverse().map((x: any) => ({ name: x.name, value: `${fmtInt(x.value)} ${units}`, color: x.color, line: true }))} />} />
           {data.years.map((y, i) => (

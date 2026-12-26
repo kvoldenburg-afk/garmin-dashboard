@@ -59,7 +59,7 @@ if (PHONE) D.body.classList.add("phone");
 /* ---------------- colour ---------------- */
 const TONE = { push: "#70D4B5", steady: "#79C4E8", easy: "#F1B95F", rest: "#D98983" };
 /* Hike and strength share one coral in the app; on a colour-coded calendar they need to differ. */
-const SPORT = { run: "#F1B95F", ride: "#70D4B5", swim: "#79C4E8", walk: "#A8966B", hike: "#D98983", strength: "#F0EEE9", other: "#6E7691" };
+const SPORT = { run: "#F1B95F", ride: "#70D4B5", swim: "#79C4E8", walk: "#D9C9A3", hike: "#D98983", strength: "#F0EEE9", other: "#8F9BB3" };
 const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
 const css = (c) => `rgb(${c.map((v) => Math.round(v * 255)).join(" ")})`;
 /* ---------------- data ---------------- */
